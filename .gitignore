@@ -1,0 +1,17 @@
+# personal data and local config: never commit these
+config.json
+library.db
+userdata.db
+*.db
+cache/
+dist/
+build/
+*.spec
+_backup*/
+.env
+# python / tooling
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/

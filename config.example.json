@@ -1,0 +1,10 @@
+{
+  "FILMS_DIR": "",
+  "SHOWS_DIR": "",
+  "MPV_PATH": "C:\\Program Files\\MPV Player\\mpv.exe",
+  "FFPROBE_PATH": "",
+  "TMDB_API_KEY": "",
+  "DUAL_DISPLAY": true,
+  "MPV_FULLSCREEN": true,
+  "MPV_SCREEN": ""
+}

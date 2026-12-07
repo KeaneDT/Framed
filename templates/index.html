@@ -1,0 +1,2717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#127916;</text></svg>">
+<title>Framed</title>
+<style>
+/* Fixed accent colours (the icon purple). Nothing changes them at runtime. */
+@property --accent-fill{syntax:'<color>';inherits:true;initial-value:#5e3d94}
+@property --accent-ink{syntax:'<color>';inherits:true;initial-value:#ffffff}
+@property --accent-text{syntax:'<color>';inherits:true;initial-value:#d9c8f5}
+:root{
+  --accent-fill:#5e3d94;      /* deep violet: filled surfaces (buttons, active segments); white text on it is 8:1 */
+  --accent-ink:#ffffff;       /* text on top of --accent-fill */
+  --accent-text:#d9c8f5;      /* light tint of the same hue: text, borders, focus rings */
+  --accent-mid:#9b7ae0;       /* mid tint: progress bars, glows, checkboxes */
+  --accent-wash:rgba(155,122,224,.24);  /* translucent tint for active chips and selects */
+  --k:1;                      /* film-view scale, set from the window size (see setUiScale) */
+  --base:#0e0e0e;             /* Material dark gray #121212, 20% darker */
+
+  --surface:rgba(34,34,34,.58);
+  --surface-2:rgba(255,255,255,.05);
+  --surface-3:rgba(255,255,255,.08);
+  --border:rgba(255,255,255,.09);
+  --border-strong:rgba(255,255,255,.17);
+  --text-main:#eeeeee;
+  --text-muted:#a8a8a8;
+  --text-dim:#808080;
+  --gold:#ffc369;
+  --danger:#ff6b6b;
+  --ok:#4ade80;
+  --warn:#fbbf24;
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-pill:999px;
+  --card-min:210px;
+  --ease:cubic-bezier(.4,0,.2,1);
+  --nav-h:64px;
+  /* One flat recipe for every label and pill (4K, HDR, CC, 1080p, the film view pills): no gradient. */
+  --chip-bg:rgba(20,20,20,.64);
+  --chip-border:rgba(255,255,255,.2);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-gutter:stable;background:#0e0e0e}
+html.cursor-hidden,html.cursor-hidden *{cursor:none!important}      /* the pointer hides itself when idle */
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:none;
+  color:var(--text-main);min-height:100vh;overscroll-behavior-y:none;
+}
+body.scroll-locked{overflow:hidden}
+::selection{background:rgba(155,122,224,.55)}
+:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px;border-radius:4px}
+
+button{font-family:inherit}
+input[type=checkbox]{accent-color:var(--accent-mid)}
+
+/* ---------- TRANSLUCENT SCROLLBARS, EVERYWHERE ---------- */
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{
+  background-color:rgba(255,255,255,.22);border-radius:10px;
+  border:2px solid transparent;background-clip:padding-box;
+}
+*::-webkit-scrollbar-thumb:hover{background-color:rgba(255,255,255,.4);background-clip:padding-box}
+
+/* ---------- NAVBAR ---------- */
+.navbar{
+  /* Re-declared here so everything inside the bar keeps the icon purple while
+     the rest of the interface follows the poster under the cursor. */
+  --accent-fill:#5e3d94;--accent-ink:#ffffff;--accent-text:#d9c8f5;
+  position:sticky;top:0;z-index:100;display:flex;align-items:center;
+  gap:18px;background:rgba(28,28,28,.88);backdrop-filter:blur(34px) saturate(1.5);
+  -webkit-backdrop-filter:blur(34px) saturate(1.5);
+  border-bottom:1px solid var(--border);padding:12px 24px;min-height:var(--nav-h);
+}
+.nav-left,.nav-right,.control-group{display:flex;align-items:center;gap:12px}
+.nav-left{flex:0 0 auto;min-width:0;max-width:46%}
+.nav-filters{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nav-right{flex:0 0 auto}
+.nav-divider{width:1px;height:22px;background:var(--border);flex-shrink:0}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-icon{
+  cursor:pointer;font-size:1.4rem;line-height:1;display:inline-flex;
+  transition:transform .2s var(--ease),filter .2s var(--ease);background:none;border:none;padding:0;
+}
+.brand-icon::before{content:"\1F3AC"}
+.brand-icon:hover{transform:scale(1.15) rotate(-6deg);filter:drop-shadow(0 0 8px rgba(155,122,224,.75))}
+.brand-icon:hover::before{content:"\1F3B2"}
+.brand-text{
+  font-size:1rem;font-weight:700;font-family:monospace;letter-spacing:.5px;color:#fff;
+  background:none;border:none;cursor:pointer;padding:4px 6px;text-align:left;min-width:0;
+  border-radius:var(--r-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  transition:background .2s var(--ease);
+}
+.brand-text:hover{color:var(--accent-text)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinning{animation:spin .8s linear infinite}
+
+input[type=text],select{
+  background:rgba(0,0,0,.35);color:var(--text-muted);border:1px solid var(--border-strong);
+  padding:8px 12px;border-radius:var(--r-sm);font-size:.875rem;outline:none;
+  transition:border-color .18s var(--ease),background .18s var(--ease),color .18s var(--ease);
+}
+input[type=text]::placeholder{color:var(--text-dim)}
+select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:28px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a8b3' stroke-width='2.5' stroke-linecap='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;background-size:14px;
+}
+select option{background:#1e1e1e;color:#fff}
+input[type=text]:focus,select:focus,select:hover,input[type=text]:hover{
+  border-color:var(--accent-text);background:rgba(0,0,0,.55);color:var(--text-main);
+}
+select.is-active{border-color:var(--accent-text);color:#fff;background:var(--accent-wash)}
+.search-wrap{position:relative;display:flex;align-items:center}
+.search-box{width:200px;padding-left:32px!important}
+.search-wrap svg{position:absolute;left:10px;width:14px;height:14px;color:var(--text-dim);pointer-events:none}
+.search-clear{
+  position:absolute;right:6px;background:none;border:none;color:var(--text-dim);cursor:pointer;
+  font-size:1rem;line-height:1;padding:2px 4px;border-radius:4px;display:none;
+}
+.search-clear:hover{color:#fff}
+
+.icon-btn{
+  background:transparent;border:1px solid transparent;color:var(--text-muted);font-size:1.15rem;
+  cursor:pointer;padding:6px;border-radius:var(--r-sm);display:inline-flex;align-items:center;
+  justify-content:center;transition:color .18s var(--ease),background .18s var(--ease),transform .18s var(--ease);
+}
+.icon-btn:hover{color:var(--text-main);filter:drop-shadow(0 0 6px var(--accent-mid))}
+.icon-btn:active{transform:scale(.94)}
+
+/* ---------- FILTERS (live in the navbar's middle zone; the old
+   standalone bar under the navbar has been removed entirely) ---------- */
+.seg{display:flex;background:rgba(0,0,0,.32);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--border);border-radius:var(--r-pill);padding:3px;gap:2px}
+.seg button{
+  background:none;border:none;color:var(--text-muted);font-size:.8rem;font-weight:600;cursor:pointer;
+  padding:6px 14px;border-radius:var(--r-pill);transition:all .18s var(--ease);white-space:nowrap;
+}
+.seg button:hover{color:#fff}
+.seg button.active{background:var(--accent-fill);color:var(--accent-ink)}
+.result-count{font-size:.8rem;color:var(--text-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;background:var(--surface-3);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border-strong);color:#fff;font-size:.78rem;font-weight:600;
+  padding:4px 8px 4px 11px;border-radius:var(--r-pill);white-space:nowrap;
+  animation:chipIn .18s var(--ease);
+}
+@keyframes chipIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.chip b{font-weight:400;color:var(--text-muted)}
+.chip button{
+  background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:.95rem;line-height:1;
+  padding:1px 3px;border-radius:50%;transition:color .15s,background .15s;
+}
+.chip button:hover{color:#fff;background:rgba(255,255,255,.18)}
+.chip-clear{
+  background:none;border:none;color:var(--text-dim);font-size:.78rem;font-weight:600;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;padding:4px 6px;border-radius:var(--r-sm);
+}
+.chip-clear:hover{color:#fff}
+
+/* ---------- GRID ---------- */
+.main-content{padding:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));gap:22px}
+.card{
+  background:rgba(34,34,34,.58);
+  border:none;border-radius:var(--r-md);overflow:hidden;cursor:pointer;
+  position:relative;display:flex;flex-direction:column;text-align:left;padding:0;color:inherit;
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease);
+  content-visibility:auto;contain-intrinsic-size:auto 400px;
+}
+.card:hover,.card:focus-visible{
+  transform:translateY(-4px);z-index:2;
+  box-shadow:0 16px 34px rgba(0,0,0,.55);
+}
+.card--flash{animation:flash 1.4s var(--ease)}
+@keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}25%{box-shadow:0 0 0 3px rgba(255,255,255,.75)}}
+.poster-container{width:100%;aspect-ratio:2/3;background:rgba(18,18,18,.5);position:relative;overflow:hidden}
+.poster{width:100%;height:100%;object-fit:cover;display:block}
+.poster-empty{
+  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  color:var(--text-dim);font-size:.8rem;text-align:center;padding:12px;
+  background:#1a1a1a;
+}
+.card-badges{position:absolute;top:8px;left:8px;display:flex;gap:5px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+/* Every quality label shares this one look. */
+.badge,.cc-tag{
+  display:inline-flex;align-items:center;font-size:.66rem;font-weight:500;letter-spacing:.3px;
+  line-height:1;padding:4px 7px;border-radius:7px;color:#fff;white-space:nowrap;
+  background:var(--chip-bg);border:1px solid var(--chip-border);
+}
+.card-hover-play{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,.1));
+  opacity:0;transition:opacity .22s var(--ease);pointer-events:none;
+}
+.card:hover .card-hover-play,.card:focus-visible .card-hover-play{opacity:1}
+/* A real control now: clicking it plays, clicking the rest of the poster opens the film. */
+.card-hover-play [data-play]{
+  width:58px;height:58px;border-radius:50%;pointer-events:auto;cursor:pointer;
+  background:var(--accent-fill);color:var(--accent-ink);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.16);
+  transition:transform .18s var(--ease);
+}
+.card-hover-play [data-play]:hover{transform:scale(1.1)}
+.card-hover-play [data-play] svg{margin-left:3px}
+.info{padding:13px 14px;display:flex;flex-direction:column;flex-grow:1;gap:7px}
+.title{font-size:.95rem;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:.8rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
+.genre-text{font-size:.78rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-rating{font-size:.92rem;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;flex-shrink:0}
+
+/* ---------- EMPTY / SKELETON ---------- */
+.empty-state{
+  grid-column:1/-1;text-align:center;padding:80px 20px;color:var(--text-muted);
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+}
+.empty-state .em-icon{font-size:2.6rem;opacity:.55}
+.empty-state h3{font-size:1.15rem;font-weight:700;color:#fff}
+.empty-state p{font-size:.9rem;max-width:440px;line-height:1.6}
+.skeleton{border-radius:var(--r-md);background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));
+  background-size:200% 100%;animation:shimmer 1.3s infinite;aspect-ratio:2/3.42}
+@keyframes shimmer{to{background-position:-200% 0}}
+
+/* ---------- MODALS ---------- */
+.modal{
+  display:none;position:fixed;inset:0;z-index:1000;background:rgba(6,6,6,.8);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  align-items:center;justify-content:center;padding:48px;overscroll-behavior:contain;
+  animation:fadeIn .18s var(--ease);
+}
+/* Small dialog overlays can be opened from *inside* the film modal (Fix Match,
+   the shortcuts panel), so they need a strictly higher stacking context —
+   otherwise, sharing z-index:1000 with #modal, whichever sits later in the
+   DOM paints on top and silently swallows clicks meant for the dialog. */
+#settings-modal, #random-modal, #match-modal, #help-modal, #delete-modal{ z-index:1100 }
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-content{
+  background:#000;
+  border:1px solid var(--border);border-radius:var(--r-lg);
+  width:100%;height:100%;position:relative;box-shadow:0 40px 100px rgba(0,0,0,1);
+  display:flex;flex-direction:column;overflow:hidden;animation:popIn .22s var(--ease);
+}
+@keyframes popIn{from{opacity:0;transform:scale(.98) translateY(8px)}to{opacity:1;transform:none}}
+.settings-content{
+  background:rgba(30,30,30,.86);backdrop-filter:blur(36px) saturate(1.8);-webkit-backdrop-filter:blur(36px) saturate(1.8);
+  border:1px solid var(--border);border-radius:var(--r-lg);border-top-color:rgba(255,255,255,.12);
+  width:520px;max-width:92vw;padding:30px;position:relative;box-shadow:0 40px 100px rgba(0,0,0,1);
+  display:flex;flex-direction:column;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;
+  animation:popIn .22s var(--ease);
+}
+.settings-content h2{margin-bottom:6px;font-size:1.3rem;font-weight:700}
+.settings-sub{font-size:.85rem;color:var(--text-muted);margin-bottom:22px;line-height:1.5}
+.settings-label{font-size:.82rem;color:var(--text-muted);margin-bottom:6px;display:block;font-weight:600}
+.settings-input{
+  width:100%;background:rgba(0,0,0,.45);border:1px solid var(--border-strong);color:#fff;
+  padding:11px 12px;border-radius:var(--r-sm);margin-bottom:18px;font-size:.875rem;font-family:monospace;
+}
+.settings-input:focus{border-color:#fff;outline:none}
+.settings-btn{
+  background:var(--surface-3);border:1px solid var(--border-strong);color:#fff;padding:9px 20px;
+  border-radius:var(--r-sm);font-size:.9rem;font-weight:600;cursor:pointer;transition:all .18s var(--ease);
+}
+.settings-btn:hover{background:rgba(255,255,255,.22)}
+.settings-btn-primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
+.settings-btn-primary:hover{background:var(--accent-fill);border-color:var(--accent-fill);filter:brightness(1.14)}
+.settings-btn:disabled{opacity:.55;cursor:not-allowed;filter:none}
+
+/* ---------- SETTINGS (sections, pinned footer) ---------- */
+.settings-content.set-v2{width:620px;padding:0;overflow:hidden;max-height:94vh}
+.set-v2 .set-head{padding:22px 30px 12px;flex:none}
+.set-v2 .set-head h2{margin-bottom:4px}
+.set-v2 .set-head .settings-sub{margin-bottom:0}
+.set-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 30px 16px;display:flex;flex-direction:column;gap:12px}
+.set-sec{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:var(--r-md,12px);padding:12px 18px 14px}
+.set-title{font-size:.72rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-dim);margin:0 0 10px}
+.set-field{margin-bottom:12px}
+.set-field:last-child{margin-bottom:0}
+.set-lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px;min-height:1.3em}
+.set-lbl label{font-size:.84rem;font-weight:600;color:var(--text-main)}
+.set-meta{display:inline-flex;gap:10px;align-items:baseline;font-size:.78rem;color:var(--text-muted)}
+.set-state.ok{color:#8fd4a4}
+.set-state.bad{color:#f0a37a}
+.set-v2 .settings-input{margin-bottom:0}
+.set-v2 .set-select{font-family:inherit}
+.set-row{display:flex;gap:10px;align-items:stretch}
+.set-row .settings-input{flex:1;min-width:0}
+.set-small{padding:0 14px;font-size:.84rem;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;flex:none}
+.set-hint{display:block;font-size:.77rem;color:var(--text-dim);line-height:1.45;margin-top:5px;font-weight:400}
+.set-hint:empty{display:none}
+.set-hint em{font-style:italic}
+.set-check{display:flex;align-items:flex-start;gap:10px;font-size:.86rem;color:var(--text-muted);cursor:pointer;margin:0 0 12px;line-height:1.4}
+.set-check:last-child{margin-bottom:0}
+.set-check input{margin-top:2px;flex:none}
+.set-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.set-v2 .status-line{margin:10px 0 0}
+.set-v2 .status-line:empty{display:none}
+.set-details{margin-top:4px;border-top:1px solid var(--border);padding-top:10px}
+.set-details summary{cursor:pointer;font-size:.84rem;font-weight:600;color:var(--text-muted);list-style:none;display:flex;align-items:center;gap:8px}
+.set-details summary::-webkit-details-marker{display:none}
+.set-details summary::before{content:"▸";font-size:.75rem;transition:transform .15s var(--ease)}
+.set-details[open] summary::before{transform:rotate(90deg)}
+.set-details summary:hover{color:#fff}
+.set-foot{flex:none;display:flex;justify-content:flex-end;gap:12px;padding:14px 30px;border-top:1px solid var(--border);background:rgba(20,20,20,.55)}
+.flat-action-btn{
+  background:transparent;border:none;color:var(--text-muted);font-size:.85rem;font-weight:600;
+  cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:var(--r-sm);
+  transition:color .18s,background .18s;
+}
+.flat-action-btn:hover{color:#fff}
+.status-line{font-size:.78rem;color:var(--text-dim);margin-bottom:14px;line-height:1.5}
+.status-warn{color:#fbbf24}
+
+.modal-toolbar{
+  position:absolute;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;
+  justify-content:space-between;padding:14px 18px;pointer-events:none;
+}
+.modal-toolbar>div{display:flex;gap:6px;pointer-events:auto}
+.tool-btn{
+  width:38px;height:38px;background:none;border:0;border-radius:0;outline:0;
+  color:rgba(255,255,255,.72);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:color .18s var(--ease),transform .18s var(--ease);padding:0;line-height:0;
+}
+.tool-btn svg{display:block;flex:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))}   /* keeps the bare icon legible on bright banners */
+.tool-btn:hover{color:#fff;transform:scale(1.12)}
+.tool-btn:focus-visible{color:#fff}
+.tool-btn[hidden]{display:none}
+
+/* The backdrop only gets a flat black overlay: no mask, no gradient, no tint. The panel behind it is black too. */
+.modal-banner-container{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;background:#000}
+.modal-banner-img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:center top;display:block;
+  mask-image:none;-webkit-mask-image:none;opacity:1;filter:none}
+.modal-banner-container::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.58)}
+.modal-scroll-area{
+  position:relative;z-index:1;flex:1;overflow-y:auto;padding:40px;display:flex;flex-direction:column;
+  overscroll-behavior:contain;scroll-behavior:smooth;
+  scrollbar-width:none;-ms-overflow-style:none;        /* no bar: the wheel / touchpad / keys scroll it */
+}
+.modal-scroll-area::-webkit-scrollbar{display:none;width:0;height:0}
+.modal-hero{
+  /* The details fill the visible area exactly, centred, so the film view is just the film.
+     The related rows start below the fold: scroll down to reach them. */
+  flex:0 0 auto;box-sizing:border-box;min-height:calc(100% + 80px);margin-top:-40px;padding:40px 0;
+  display:flex;flex-direction:column;justify-content:center;
+}
+.modal-top-section{display:flex;gap:calc(36px*var(--k));flex-shrink:0}
+.modal-poster-wrapper{flex-shrink:0;width:calc(300px*var(--k))}
+.modal-main-poster{
+  width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:var(--r-md);
+  box-shadow:0 20px 50px rgba(0,0,0,.9);border:none;background:#1a1a1a;
+}
+.modal-info-wrapper{flex-grow:1;display:flex;flex-direction:column;min-width:0}
+.modal-title{font-size:calc(3.1rem*var(--k));font-weight:800;margin-bottom:calc(14px*var(--k));line-height:1.08}
+.modal-details{display:flex;flex-wrap:wrap;align-items:center;gap:calc(9px*var(--k));margin-bottom:calc(12px*var(--k))}
+.detail-pill{
+  padding:calc(5px*var(--k)) calc(13px*var(--k));border-radius:var(--r-pill);font-size:calc(.85rem*var(--k));color:#fff;font-weight:600;
+  background:var(--chip-bg);border:1px solid var(--chip-border);
+  white-space:nowrap;
+}
+.score-bubble{background:rgba(54,41,22,.66);border-color:rgba(255,195,105,.34);color:var(--gold)}
+.modal-overview,.modal-crew{text-shadow:0 1px 10px rgba(0,0,0,.75)}
+.modal-tagline{font-style:italic;color:rgba(255,255,255,.9);margin-bottom:calc(14px*var(--k));font-size:calc(1.1rem*var(--k));font-weight:500}
+.modal-overview{line-height:1.65;color:rgba(255,255,255,.92);margin-bottom:calc(22px*var(--k));font-size:calc(1rem*var(--k));max-width:78ch}
+.modal-bottom-actions{margin-top:auto;padding-top:calc(18px*var(--k))}
+.link-text{cursor:pointer;color:#c6c6c6;font-weight:400;transition:color .18s}
+.link-text:hover{color:#fff}
+.modal-crew{margin-bottom:calc(18px*var(--k));font-size:calc(.92rem*var(--k));color:#d6d6d6;line-height:1.8}
+.modal-crew .crew-label{color:#fff;font-weight:700;margin-right:5px}
+.play-btn,.folder-btn,.delete-btn{
+  background:transparent;color:#fff;border:none;padding:9px 14px 9px 0;font-weight:700;font-size:calc(1.08rem*var(--k));
+  cursor:pointer;transition:color .18s,opacity .18s;display:inline-flex;align-items:center;gap:8px;
+}
+.play-btn:hover,.folder-btn:hover{color:#b4b4bd}
+.delete-btn{color:var(--danger)}
+.delete-btn:hover{color:#ff3b3b}
+.icon-action-btn{
+  background:transparent;color:#fff;border:none;padding:6px;font-size:calc(1.35rem*var(--k));cursor:pointer;
+  border-radius:var(--r-sm);transition:transform .18s var(--ease),filter .18s,background .18s;
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;
+}
+.icon-action-btn:hover{transform:scale(1.14);filter:drop-shadow(0 0 8px var(--accent-mid))}
+.modal-divider{border:none;border-top:1px solid var(--border);margin:0 0 20px;width:100%}   /* sits right under the hero, i.e. at the fold */
+
+.related-sections-container{width:100%}
+.related-section{margin-bottom:28px;display:none}
+.related-title{font-size:1.05rem;color:#fff;margin-bottom:13px;font-weight:700}
+.row-wrap{position:relative}
+.related-list{display:flex;gap:14px;overflow-x:auto;padding-bottom:12px;width:100%;
+  scroll-snap-type:x proximity;overscroll-behavior-x:contain;
+  scrollbar-width:none}                      /* no scrollbar: the arrows do the scrolling */
+.related-list::-webkit-scrollbar{display:none;width:0;height:0}
+.row-arrow{
+  position:absolute;top:76px;width:40px;height:40px;border-radius:50%;z-index:3;           /* 76 = half a poster (96) - half the button */
+  display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#fff;
+  background:rgba(18,18,18,.8);border:1px solid rgba(255,255,255,.24);
+  opacity:0;pointer-events:none;transition:opacity .2s var(--ease),filter .18s;
+}
+.row-arrow.show{opacity:1;pointer-events:auto}
+.row-arrow:hover{filter:brightness(1.5)}
+.row-arrow.prev{left:8px}
+.row-arrow.next{right:8px}
+.related-card{
+  min-width:128px;width:128px;background:none;border:none;padding:0;color:inherit;text-align:center;
+  cursor:pointer;transition:transform .2s var(--ease);position:relative;scroll-snap-align:start;
+}
+.related-card:hover{transform:translateY(-4px)}
+.related-card-poster-wrapper{
+  width:100%;aspect-ratio:2/3;position:relative;border-radius:var(--r-sm);border:none;
+  overflow:hidden;background:#1a1a1a;
+}
+.related-card-poster-wrapper img{width:100%;height:100%;object-fit:cover}
+.related-card-title{padding:8px 0 2px;font-size:.83rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.related-card-meta{font-size:.74rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+#no-related-msg{text-align:center;color:var(--text-muted);font-style:italic;padding:20px 0;display:none}
+
+.match-row{
+  background:var(--surface-2);padding:11px;border-radius:var(--r-sm);display:flex;gap:12px;
+  align-items:center;border:1px solid transparent;transition:border-color .18s,background .18s;
+}
+.match-row:hover{background:rgba(255,255,255,.09);border-color:var(--border)}
+.match-row img{width:46px;height:69px;object-fit:cover;border-radius:5px;flex-shrink:0;background:#1a1a1a}
+.match-row .mr-body{flex:1;min-width:0}
+.match-row strong{font-size:.92rem}
+.match-row .mr-ov{font-size:.76rem;color:var(--text-dim);margin-top:4px;line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- DISCOVER ---------- */
+#discover-view{display:none;flex-direction:column;gap:12px;width:100%;padding-bottom:40px}
+.preset-btn{
+  background:rgba(0,0,0,.3);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border-strong);color:var(--text-muted);
+  padding:7px 15px;border-radius:var(--r-pill);font-size:.82rem;font-weight:600;cursor:pointer;
+  transition:all .18s var(--ease);white-space:nowrap;
+}
+.preset-btn:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+.preset-btn.active{background:var(--accent-fill);color:var(--accent-ink);border-color:rgba(255,255,255,.18)}
+.discover-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;width:100%}
+.discover-card{
+  background:rgba(34,34,34,.58);border:none;border-radius:var(--r-md);overflow:hidden;
+  display:flex;height:240px;backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease);
+}
+.discover-card:hover{transform:translateY(-4px);box-shadow:0 15px 35px rgba(0,0,0,.6)}
+.discover-card.owned{opacity:.4;filter:grayscale(90%);background:rgba(0,0,0,.2)}
+.discover-poster-wrapper{width:160px;min-width:160px;height:100%;background:#1a1a1a}
+.discover-poster-wrapper img{width:100%;height:100%;object-fit:cover;display:block}
+.discover-card-content{padding:15px;display:flex;flex-direction:column;justify-content:space-between;flex:1;overflow:hidden}
+.discover-movie-title{font-size:1.12rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.discover-overview{font-size:.86rem;color:var(--text-muted);line-height:1.45;margin-top:7px;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.discover-movie-meta{font-size:.82rem;color:var(--text-muted);margin-top:4px;display:flex;align-items:center;gap:10px}
+.owned-badge{color:var(--ok);font-weight:700;font-size:.78rem}
+.load-more-btn{
+  margin:26px auto;display:block;background:var(--surface-3);border:1px solid var(--border-strong);
+  color:#fff;padding:10px 40px;border-radius:var(--r-pill);font-size:.95rem;font-weight:600;
+  cursor:pointer;transition:all .2s var(--ease);text-align:center;
+}
+.load-more-btn:hover{background:rgba(255,255,255,.28);transform:translateY(-2px)}
+
+/* ---------- MISC ---------- */
+.scroll-top-btn{
+  position:fixed;bottom:26px;right:26px;background:rgba(255,255,255,.12);backdrop-filter:blur(15px);
+  -webkit-backdrop-filter:blur(15px);border:1px solid var(--border-strong);width:46px;height:46px;
+  border-radius:50%;color:#fff;font-size:1.3rem;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;z-index:80;opacity:0;pointer-events:none;box-shadow:0 4px 15px rgba(0,0,0,.5);
+  transition:opacity .3s,transform .2s var(--ease),background .2s;
+}
+.scroll-top-btn.visible{opacity:1;pointer-events:auto}
+.scroll-top-btn:hover{background:rgba(255,255,255,.26);transform:translateY(-3px)}
+#toasts{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:3000;display:flex;
+  flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{
+  background:rgba(32,32,32,.96);border:1px solid var(--border-strong);color:#fff;padding:11px 18px;
+  border-radius:var(--r-pill);font-size:.875rem;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.6);
+  backdrop-filter:blur(20px);animation:toastIn .25s var(--ease);max-width:min(560px,90vw);
+}
+.toast.err{border-color:rgba(255,107,107,.55);color:#ffb3b3}
+.toast.ok{border-color:rgba(74,222,128,.5)}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.keys-grid{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;font-size:.88rem}
+.keys-grid kbd{
+  background:rgba(255,255,255,.08);border:1px solid var(--border-strong);border-bottom-width:2px;
+  border-radius:5px;padding:3px 8px;font-family:monospace;font-size:.78rem;
+  white-space:nowrap;justify-self:start;
+}
+.keys-grid span{color:var(--text-muted)}
+.unmatched-list{max-height:200px;overflow-y:auto;font-size:.8rem;color:var(--text-muted);
+  background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;margin-bottom:16px}
+.unmatched-list div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.unmatched-list div:last-child{border-bottom:none}
+.unmatched-list em{color:var(--text-dim);font-style:normal}
+
+/* ---------- SORT: one button, one popover, both levels ---------- */
+.sort-btn{
+  display:inline-flex;align-items:center;gap:8px;max-width:290px;cursor:pointer;
+  background:rgba(0,0,0,.35);color:var(--text-muted);border:1px solid var(--border-strong);
+  padding:8px 12px;border-radius:var(--r-sm);font-size:.875rem;font-family:inherit;
+  transition:border-color .18s var(--ease),background .18s var(--ease),color .18s var(--ease);
+}
+.sort-btn svg{flex:none}
+.sort-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sort-btn:hover,.sort-btn[aria-expanded="true"]{border-color:var(--accent-text);background:rgba(0,0,0,.55);color:var(--text-main)}
+.sort-btn.is-active{border-color:var(--accent-text);color:#fff;background:var(--accent-wash)}
+.sort-pop{
+  position:fixed;z-index:150;width:440px;max-width:calc(100vw - 24px);
+  background:rgba(30,30,30,.74);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.14);border-radius:var(--r-lg);padding:16px 18px 12px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);animation:popIn .16s var(--ease);
+}
+.sort-pop[hidden]{display:none}
+.sort-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px}
+.sort-head{font-size:.72rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-dim);padding:0 0 8px}
+.sort-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  background:none;border:none;color:var(--text-muted);font:inherit;font-size:.88rem;
+  text-align:left;padding:8px 0;cursor:pointer;transition:color .15s var(--ease);
+}
+.sort-row:hover{color:#fff}
+.sort-row[aria-pressed="true"]{color:var(--accent-text);font-weight:700}
+.sort-row:disabled{opacity:.32;cursor:not-allowed}
+.sort-row svg{width:15px;height:15px;opacity:0;flex:none}
+.sort-row[aria-pressed="true"] svg{opacity:1}
+.sort-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+.sort-foot span{font-size:.76rem;color:var(--text-dim)}
+
+/* ---------- GLASS DROPDOWN (replaces the native list of every <select>) ---------- */
+select[aria-expanded="true"]{border-color:var(--accent-text);background-color:rgba(0,0,0,.55);color:var(--text-main)}
+.gpop{
+  position:fixed;z-index:1300;max-width:calc(100vw - 24px);overflow-y:auto;overscroll-behavior:contain;
+  background:rgba(30,30,30,.74);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.14);border-radius:var(--r-lg);padding:8px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);animation:popIn .16s var(--ease);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;
+}
+.gpop[hidden]{display:none}
+.gpop-row{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  background:none;border:none;color:var(--text-muted);font:inherit;font-size:.88rem;line-height:1.3;
+  text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;transition:color .15s var(--ease),background .15s var(--ease);
+}
+.gpop-row.kb{color:#fff;background:rgba(255,255,255,.08)}
+.gpop-row[aria-selected="true"]{color:var(--accent-text);font-weight:700}
+.gpop-row:disabled{opacity:.32;cursor:not-allowed}
+.gpop-row svg{width:15px;height:15px;opacity:0;flex:none}
+.gpop-row[aria-selected="true"] svg{opacity:1}
+
+/* ---------- A–Z RAIL (no headings in the grid) ---------- */
+.az-rail{
+  position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:90;
+  width:20px;height:min(76vh,560px);display:flex;flex-direction:column;
+  padding:6px 0;border-radius:12px;touch-action:none;user-select:none;-webkit-user-select:none;
+  background:rgba(30,30,30,.55);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.1);
+}
+.az-rail[hidden]{display:none}
+.az-rail button{
+  flex:1 1 0;min-height:0;background:none;border:none;padding:0;cursor:pointer;
+  font:700 10px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--text-muted);
+  transition:color .12s var(--ease);
+}
+.az-rail button:hover{color:#fff}
+.az-rail button.on{color:var(--accent-text);font-size:12px}
+.az-rail button:disabled{color:rgba(255,255,255,.2);cursor:default}
+
+/* ---------- STATUS PILL (icons first, words second) ---------- */
+.statusbar{
+  position:fixed;left:18px;bottom:18px;z-index:85;display:flex;align-items:center;gap:14px;
+  padding:9px 15px;border-radius:var(--r-pill);font-size:.78rem;color:var(--text-muted);
+  background:rgba(30,30,30,.62);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 6px 20px rgba(0,0,0,.35);
+  max-width:calc(100vw - 110px);
+}
+.statusbar[hidden]{display:none}
+.st{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.st svg{width:15px;height:15px;flex:none}
+.st-ok svg{color:var(--ok)}
+.st-busy svg{color:var(--accent-text)}
+.st-warn{color:#ffe08a}
+.st-warn svg{color:var(--warn)}
+
+/* ---------- DELETE CONFIRMATION ---------- */
+.confirm-content{
+  background:rgba(30,30,30,.74);backdrop-filter:blur(34px) saturate(1.6);-webkit-backdrop-filter:blur(34px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.14);border-radius:20px;width:480px;max-width:92vw;padding:28px;
+  box-shadow:0 40px 100px rgba(0,0,0,.9);display:flex;flex-direction:column;gap:14px;animation:popIn .22s var(--ease);
+}
+.confirm-content h2{font-size:1.38rem;line-height:1.25;font-weight:700}
+.confirm-content p{font-size:.9rem;line-height:1.6;color:#dcdcdc}
+.confirm-path{
+  font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:.78rem;line-height:1.5;color:var(--text-muted);
+  background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.08);border-radius:var(--r-sm);padding:9px 11px;word-break:break-all;
+}
+.confirm-actions{display:flex;align-items:center;gap:12px;margin-top:6px}
+.btn-pill{
+  height:46px;padding:0 24px;border-radius:23px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;
+  border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--text-main);
+  transition:filter .18s var(--ease),background .18s var(--ease);
+}
+.btn-pill:hover{background:rgba(255,255,255,.14)}
+.btn-pill:disabled{opacity:.6;cursor:not-allowed}
+.btn-danger{border:0;background:#ff9d93;color:#2a0a07;font-weight:800;box-shadow:0 0 0 3px rgba(255,157,147,.3)}
+.btn-danger:hover{background:#ffaaa1;filter:none}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media(max-width:1100px){
+  .modal{padding:20px}
+  .modal-top-section{flex-direction:column;gap:24px}
+  .modal-poster-wrapper{width:calc(210px*var(--k))}
+  .modal-title{font-size:calc(2.2rem*var(--k))}
+  .search-box{width:150px}
+}
+
+/* ============================ GLASS LAYER ============================
+   One design language for every surface: translucent fill, a hairline edge, a soft top highlight
+   and a gentle shadow. Written last so it overrides the older flat rules; remove this block to undo.
+   Blur is only used on a few large panels and on the small badges, never on whole grids. */
+:root{
+  --glass-fill:rgba(255,255,255,.055);
+  --glass-fill-hover:rgba(255,255,255,.10);
+  --glass-edge:rgba(255,255,255,.12);
+  --glass-edge-hover:rgba(255,255,255,.22);
+  --glass-hi:inset 0 1px 0 rgba(255,255,255,.10);
+  --glass-panel:rgba(26,26,30,.72);
+  --glass-shadow:0 18px 50px rgba(0,0,0,.55);
+  --chip-bg:rgba(16,16,20,.42);
+  --chip-border:rgba(255,255,255,.2);
+}
+/* top bar: the library path gives way before the chips and count do, on both tabs */
+.nav-left{flex:0 1 auto}
+.nav-filters{flex:1 0 auto;min-width:0}
+.navbar{
+  background:rgba(22,22,26,.72);backdrop-filter:blur(30px) saturate(1.7);-webkit-backdrop-filter:blur(30px) saturate(1.7);
+  border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 8px 28px rgba(0,0,0,.32),inset 0 -1px 0 rgba(255,255,255,.03);
+}
+/* inputs, selects, the sort button */
+input[type=text],select,.sort-btn{
+  background-color:var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:var(--glass-hi);color:var(--text-main);
+  transition:border-color .18s var(--ease),background-color .18s var(--ease),box-shadow .18s var(--ease),color .18s var(--ease);
+}
+input[type=text]:hover,select:hover,.sort-btn:hover{background-color:var(--glass-fill-hover);border-color:var(--glass-edge-hover)}
+input[type=text]:focus,select:focus,select[aria-expanded="true"],.sort-btn[aria-expanded="true"]{
+  background-color:rgba(255,255,255,.08);border-color:var(--accent-text);box-shadow:var(--glass-hi),0 0 0 3px rgba(155,122,224,.25);
+}
+select.is-active,.sort-btn.is-active{border-color:rgba(217,200,245,.5);background-color:var(--accent-wash);color:#fff}
+input[type=text]::placeholder{color:var(--text-dim)}
+select,input,button{font-family:inherit}
+/* the Films sort button looks like the Shows one: a select with a chevron */
+.sort-btn{
+  padding:0 28px 0 12px;height:34px;gap:0;font-size:.875rem;font-weight:400;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a8b3' stroke-width='2.5' stroke-linecap='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;background-size:14px;
+}
+.sort-btn svg{display:none}
+.sort-btn span{color:inherit}
+/* dropdown panels: same glass, no scroll bars */
+.gpop,.sort-pop{
+  background:var(--glass-panel);border:1px solid rgba(255,255,255,.14);box-shadow:var(--glass-shadow),var(--glass-hi);
+  scrollbar-width:none;-ms-overflow-style:none;
+}
+.gpop::-webkit-scrollbar,.sort-pop::-webkit-scrollbar{display:none;width:0;height:0}
+.sort-pop{padding:12px 12px 8px;width:460px}
+.sort-cols{gap:4px 14px}
+.sort-head{padding:4px 10px 8px}
+.sort-row{padding:8px 10px;border-radius:8px;transition:color .15s var(--ease),background .15s var(--ease)}
+.sort-row:hover:not(:disabled){color:#fff;background:rgba(255,255,255,.08)}
+.sort-foot{margin:6px 6px 0;padding:10px 4px 4px}
+/* buttons and segmented controls */
+.settings-btn{background:var(--glass-fill-hover);border:1px solid var(--glass-edge);box-shadow:var(--glass-hi)}
+.settings-btn:hover{background:rgba(255,255,255,.16);border-color:var(--glass-edge-hover)}
+.settings-btn-primary{background:var(--accent-fill);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(94,61,148,.35)}
+.settings-btn-primary:hover{background:#6b46a6;border-color:rgba(255,255,255,.26);filter:none}
+.seg{background:rgba(255,255,255,.05);border:1px solid var(--glass-edge);box-shadow:var(--glass-hi)}
+.seg button.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 8px rgba(94,61,148,.45)}
+.chip{background:var(--glass-fill-hover);border:1px solid var(--glass-edge);box-shadow:var(--glass-hi)}
+/* cards */
+.card{
+  background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);border-radius:14px;
+  box-shadow:0 2px 10px rgba(0,0,0,.25);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s var(--ease),background .25s var(--ease);
+}
+.card:hover,.card:focus-visible{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);box-shadow:0 18px 38px rgba(0,0,0,.55),var(--glass-hi)}
+.card .poster-container{border-radius:13px 13px 0 0}
+/* badges on posters, labels and pills: frosted, thin edge, soft highlight */
+.badge,.cc-tag{
+  font-size:.66rem;font-weight:600;letter-spacing:.45px;line-height:1;padding:5px 8px;border-radius:8px;color:rgba(255,255,255,.95);
+  background:var(--chip-bg);border:1px solid var(--chip-border);
+  backdrop-filter:blur(12px) saturate(1.7);-webkit-backdrop-filter:blur(12px) saturate(1.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 8px rgba(0,0,0,.3);
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+}
+.card-badges{top:9px;left:9px;gap:6px}
+.detail-pill{
+  background:var(--chip-bg);border:1px solid var(--chip-border);
+  backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 10px rgba(0,0,0,.25);
+}
+.score-bubble{background:rgba(70,52,22,.5)}
+/* floating furniture */
+.statusbar,.az-rail{
+  background:var(--glass-panel);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 26px rgba(0,0,0,.4),var(--glass-hi);
+}
+.settings-content{background:rgba(26,26,30,.8);border:1px solid rgba(255,255,255,.12);border-top-color:rgba(255,255,255,.2);box-shadow:var(--glass-shadow),var(--glass-hi)}
+.set-sec{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);box-shadow:var(--glass-hi)}
+.set-foot{background:rgba(255,255,255,.03)}
+.icon-btn:hover{background:rgba(255,255,255,.07);border-color:var(--glass-edge)}
+
+/* ============================ NO BORDERS ON PILLS ============================
+   Every pill-shaped element is defined by its translucent fill, blur and a soft shadow only: no outline,
+   no light edge line. Genre tags keep their colour tint as a fill (the inline border colour is overridden). */
+.control-group select{height:34px}
+.badge,.cc-tag,.detail-pill,.score-bubble,.chip,.seg,.statusbar,.preset-btn,.sh-newbadge,.sh-tag-warn,.sh-pill{
+  border-color:transparent!important;outline:none;
+}
+.badge,.cc-tag{
+  background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.08)),rgba(16,16,20,.46);
+  box-shadow:0 2px 10px rgba(0,0,0,.28);
+}
+.detail-pill:not([style]){background:linear-gradient(rgba(255,255,255,.09),rgba(255,255,255,.09)),rgba(16,16,20,.42)}
+.detail-pill{box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.chip{background:rgba(255,255,255,.1);box-shadow:none}
+.seg{background:rgba(255,255,255,.07);box-shadow:none}
+.seg button.active{box-shadow:0 2px 8px rgba(94,61,148,.45)}
+.statusbar{box-shadow:0 8px 26px rgba(0,0,0,.4)}
+.preset-btn{background:rgba(255,255,255,.07);box-shadow:none}
+.preset-btn:hover{background:rgba(255,255,255,.13)}
+.preset-btn.active{background:var(--accent-fill);box-shadow:none}
+.sh-newbadge{background:rgba(155,122,224,.55);box-shadow:none}
+.sh-tag-warn{background:rgba(251,191,36,.2);color:#ffe08a}
+.card-hover-play [data-play]{box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 4px rgba(255,255,255,.14)}
+.settings-btn-primary{box-shadow:0 6px 16px rgba(94,61,148,.35)}
+
+/* ============================ TEXT FIT + ACCENT ICONS ============================
+   Fixed-height controls used to leave 16px for the text, less than one line of a 14px font in Segoe UI, so descenders
+   (g, y, p) were cut off. Text fields and selects now centre a full line inside their fixed height instead. */
+input[type=text],input[type=password],select,.sort-btn{line-height:1.4;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.control-group input[type=text],.control-group select,.sort-btn{height:34px}
+.settings-input{height:38px;min-height:38px;padding-top:0;padding-bottom:0;line-height:1.4}
+.set-v2 .settings-input{height:38px}
+/* success marks follow the accent instead of green */
+:root{--ok:var(--accent-text)}
+.st-ok svg{color:var(--accent-text)}
+.set-state.ok{color:var(--accent-text)}
+.owned-badge{color:var(--accent-text)}
+/* toasts: borderless frosted glass like every other pill; an error is shown by a faint red tint and its text, not an outline */
+.toast,.toast.ok,.toast.err{
+  border:0!important;background:rgba(30,30,36,.62);
+  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.toast.err{background:rgba(70,28,32,.62);color:#ffc4c4}
+
+/* ============================ DETAILS LAYOUT ============================
+   Info column = poster height (the poster is 2:3). Title cap-height at the poster's top edge (fitHero in index.html),
+   button row on the poster's bottom edge. Long titles, taglines, crew lines and descriptions are cut, never pushed. */
+.modal-top-section{align-items:flex-start}
+.modal-info-wrapper{height:calc(300px*var(--k)*1.5);overflow:visible}
+@media(max-width:1100px){.modal-info-wrapper{height:auto}}
+.info-top,.sh-info-top{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;
+  overflow:clip;overflow-clip-margin:12px;padding-bottom:calc(14px*var(--k))}
+.info-top>*,.sh-info-top>*{flex:none}
+.modal-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  line-height:1.17;margin-bottom:calc(14px*var(--k) - .05em);overflow-wrap:anywhere}   /* room for descenders inside the line box, so a clamped 3rd line cannot peek out */
+#sh-hero .modal-title{margin-top:0}
+.modal-tagline{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4}
+.modal-tagline:empty,.modal-overview:empty,.modal-details:empty{display:none}
+.modal-details#modal-genres{margin-bottom:calc(14px*var(--k))}
+.modal-overview{overflow:hidden;-webkit-box-orient:vertical;margin-bottom:0}
+#sh-hero .modal-overview{-webkit-line-clamp:unset}
+.modal-bottom-actions{margin-top:auto;padding-top:0}
+#sh-hero .modal-bottom-actions{padding-top:0}
+.modal-crew{margin-bottom:calc(12px*var(--k))}
+.modal-crew>div,.sh-crew-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modal-bottom-actions .play-btn,.modal-bottom-actions .folder-btn,.modal-bottom-actions .delete-btn{padding-top:0;padding-bottom:0;line-height:1.1}
+.modal-bottom-actions .icon-action-btn{padding-top:0;padding-bottom:0;line-height:1.1}
+
+/* ============================ TOOLBAR ICON BUTTONS ============================
+   The right-hand group (discover, help, fullscreen, settings): one box, one icon size, one stroke, one hover. */
+.icon-btn{width:36px;height:36px;padding:0;font-size:0;line-height:1;border:0;border-radius:10px;color:var(--text-muted);background:transparent;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  transition:color .18s var(--ease),background-color .18s var(--ease),transform .18s var(--ease)}
+.icon-btn svg{width:20px;height:20px;display:block;flex:none;stroke-width:1.9}
+.icon-btn:hover{color:#fff;background:rgba(255,255,255,.09);filter:none}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn:focus-visible{outline:2px solid var(--accent-text);outline-offset:1px}
+
+/* segmented controls: equal-width columns, labels centred (no spare space on the last option) */
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.seg button{text-align:center;display:flex;align-items:center;justify-content:center}
+#settingsDensity{display:grid;width:100%}
+</style>
+<link rel="stylesheet" href="/static/shows.css">
+</head>
+<body>
+
+
+<div class="navbar" id="navbar">
+  <div class="nav-left">
+    <div class="brand">
+      <button class="brand-icon" id="randomBtn" aria-label="Pick a random film"></button>
+      <button class="brand-text" id="homeBtn">Loading…</button>
+    </div>
+  </div>
+
+  <!-- Active filter chips + result count live here, beside the library path,
+       replacing what used to be a separate bar under the navbar. -->
+  <div class="nav-filters" id="navFilters">
+    <div class="chips" id="activeChips"></div>
+    <span class="result-count" id="resultCount"></span>
+  </div>
+
+  <div class="nav-right">
+    <!-- Library controls -->
+    <div id="library-nav-controls" class="control-group">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="search" class="search-box" placeholder="Search  /" aria-label="Search library">
+        <button class="search-clear" id="searchClear" aria-label="Clear search">&times;</button>
+      </div>
+      <select id="genreFilter" aria-label="Filter by genre"><option value="all">All genres</option></select>
+      <div class="nav-divider"></div>
+      <button class="sort-btn" id="sortBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sortPop" aria-label="Sort films">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3"/><path d="M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+        <span id="sortLabel">Title A–Z</span>
+      </button>
+      <div class="nav-divider"></div>
+    </div>
+
+    <!-- Discover controls -->
+    <div id="discover-nav-controls" class="control-group" style="display:none">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="discover-search" class="search-box" placeholder="Search TMDB  ⏎" aria-label="Search TMDB">
+        <button class="search-clear" id="discoverSearchClear" aria-label="Clear search">&times;</button>
+      </div>
+      <button class="preset-btn active" data-preset="popular">Popular</button>
+      <button class="preset-btn" data-preset="best">Top rated</button>
+      <button class="preset-btn" data-preset="classics">Classics</button>
+      <div class="nav-divider"></div>
+      <select id="discover-genre" aria-label="Discover genre">
+        <option value="">All genres</option>
+        <option value="28">Action</option><option value="12">Adventure</option>
+        <option value="16">Animation</option><option value="35">Comedy</option>
+        <option value="80">Crime</option><option value="18">Drama</option>
+        <option value="14">Fantasy</option><option value="27">Horror</option>
+        <option value="9648">Mystery</option><option value="10749">Romance</option>
+        <option value="878">Sci-Fi</option><option value="53">Thriller</option>
+      </select>
+      <select id="discover-sort" aria-label="Discover sort">
+        <option value="popularity.desc">Most popular</option>
+        <option value="vote_average.desc">Highest rated</option>
+        <option value="primary_release_date.desc">Newest releases</option>
+      </select>
+      <select id="discover-min-rating" aria-label="Minimum rating">
+        <option value="0">Any rating</option>
+        <option value="6">6.0 +</option><option value="7">7.0 +</option><option value="8">8.0 +</option>
+      </select>
+      <button class="icon-btn" id="discoverApply" aria-label="Apply discover filters">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <div class="nav-divider"></div>
+    </div>
+
+    <div class="control-group">
+      <button id="view-toggle-btn" class="icon-btn" aria-label="Toggle discover view">
+        <svg id="discover-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <svg id="library-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      </button>
+      <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
+      <button id="fullscreenBtn" class="icon-btn" aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
+      <button id="settingsBtn" class="icon-btn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div class="main-content">
+  <div class="grid" id="movie-grid"></div>
+  <div id="discover-view">
+    <div class="discover-grid" id="discover-grid"></div>
+    <button class="load-more-btn" id="load-more-btn" style="display:none">Loading…</button>
+  </div>
+</div>
+
+<div class="sort-pop" id="sortPop" role="dialog" aria-label="Sort films" hidden>
+  <div class="sort-cols">
+    <div><div class="sort-head">Sort by</div><div id="sortPrimaryList"></div></div>
+    <div><div class="sort-head">Then by</div><div id="sortSecondaryList"></div></div>
+  </div>
+  <div class="sort-foot"><span>Changes apply as you pick.</span><button class="chip-clear" id="sortReset" type="button">Reset sort</button></div>
+</div>
+
+<nav class="az-rail" id="azRail" aria-label="Jump to letter" hidden></nav>
+
+<div class="statusbar" id="statusbar" role="status" aria-live="polite" hidden></div>
+
+<button id="scrollToTopBtn" class="scroll-top-btn" aria-label="Back to top">↑</button>
+<div id="toasts" aria-live="polite"></div>
+
+<!-- Settings -->
+<div class="modal" id="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="settings-content set-v2">
+    <div class="set-head">
+      <h2>Settings</h2>
+      <div class="settings-sub">Changes apply when you press Save.</div>
+    </div>
+
+    <div class="set-body">
+      <section class="set-sec">
+        <h3 class="set-title">Library</h3>
+        <div class="set-field">
+          <div class="set-lbl"><label for="config-films-dir">Films folder</label>
+            <span class="set-meta"><span class="set-state" id="state-films"></span><span id="film-count-display">0 films</span></span></div>
+          <div class="set-row"><input type="text" class="settings-input" id="config-films-dir" placeholder="D:\Films" spellcheck="false">
+            <button class="settings-btn set-small" id="update-library-btn" type="button" title="Save the settings and scan the films folder again"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Rescan</button></div>
+        </div>
+        <div class="set-field" style="margin-bottom:0">
+          <div class="set-lbl"><label for="config-shows-dir">Shows folder</label>
+            <span class="set-meta"><span class="set-state" id="state-shows"></span><span id="shows-count-display"></span></span></div>
+          <div class="set-row"><input type="text" class="settings-input" id="config-shows-dir" placeholder="D:\Shows" spellcheck="false">
+            <button class="settings-btn set-small" id="update-shows-btn" type="button" title="Save the settings and scan the shows folder again"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Rescan</button></div>
+        </div>
+        <div class="status-line" id="health-line"></div>
+        <details class="set-details" id="unmatched-wrap" style="display:none">
+          <summary>Not imported <span id="unmatched-count"></span></summary>
+          <div class="set-hint" style="margin:6px 0 8px">These items sit in the films folder but were skipped. The reason is shown under each name.</div>
+          <div class="unmatched-list" id="unmatched-list"></div>
+        </details>
+      </section>
+
+      <section class="set-sec">
+        <h3 class="set-title">Playback</h3>
+        <div class="set-field">
+          <div class="set-lbl"><label for="config-mpv-path">MPV executable</label><span class="set-meta"><span class="set-state" id="state-mpv"></span></span></div>
+          <input type="text" class="settings-input" id="config-mpv-path" placeholder="C:\mpv\mpv.exe" spellcheck="false">
+        </div>
+        <label class="set-check"><input type="checkbox" id="opt-dual-display"><span>On Play, open mpv on the main display and move Framed to the other one, fullscreen
+          <span class="set-hint" id="display-hint"></span></span></label>
+        <div class="set-field" style="margin-bottom:0"><div class="set-lbl"><label for="config-mpv-screen">mpv display</label></div>
+          <select class="settings-input set-select" id="config-mpv-screen">
+            <option value="">Automatic (main display)</option>
+            <option value="0">Display 1</option><option value="1">Display 2</option>
+            <option value="2">Display 3</option><option value="3">Display 4</option>
+          </select></div>
+      </section>
+
+      <div class="set-pair">
+      <section class="set-sec">
+        <h3 class="set-title">Metadata</h3>
+        <div class="set-field" style="margin-bottom:0">
+          <div class="set-lbl"><label for="config-tmdb-key">TMDB API key</label></div>
+          <div class="set-row"><input type="password" class="settings-input" id="config-tmdb-key" placeholder="Enter API key" spellcheck="false" autocomplete="off">
+            <button class="settings-btn set-small" id="tmdb-key-toggle" type="button" aria-pressed="false">Show</button></div>
+          <div class="set-hint">Posters, cast and ratings for films and shows.</div>
+        </div>
+      </section>
+
+      <section class="set-sec">
+        <h3 class="set-title">Appearance</h3>
+        <label class="set-check"><input type="checkbox" id="opt-ignore-articles"><span>Sort titles ignoring “The”, “A”, “An” <span class="set-hint">files <em>The Matrix</em> under M</span></span></label>
+        <div class="set-lbl" style="margin-top:14px"><label id="poster-size-label">Poster size</label></div>
+        <div class="seg" id="settingsDensity" role="group" aria-labelledby="poster-size-label">
+          <button data-density="compact">Small</button>
+          <button data-density="comfortable" class="active">Medium</button>
+          <button data-density="large">Large</button>
+        </div>
+      </section>
+      </div>
+    </div>
+
+    <div class="set-foot">
+      <button class="settings-btn" id="settingsCancel">Cancel</button>
+      <button class="settings-btn settings-btn-primary" id="settingsSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Randomiser -->
+<div class="modal" id="random-modal" role="dialog" aria-modal="true" aria-label="Random film">
+  <div class="settings-content">
+    <h2>Surprise me</h2>
+    <div class="settings-sub">Pick a random film from your library within these limits.</div>
+    <label class="settings-label" for="random-genre">Genre</label>
+    <select class="settings-input" id="random-genre"><option value="any">Any genre</option></select>
+    <div style="display:flex;gap:14px">
+      <div style="flex:1"><label class="settings-label" for="random-min-dur">Min duration</label><select class="settings-input" id="random-min-dur"></select></div>
+      <div style="flex:1"><label class="settings-label" for="random-max-dur">Max duration</label><select class="settings-input" id="random-max-dur"></select></div>
+    </div>
+    <div style="display:flex;gap:14px">
+      <div style="flex:1"><label class="settings-label" for="random-min-score">Min score</label><select class="settings-input" id="random-min-score"></select></div>
+      <div style="flex:1"><label class="settings-label" for="random-max-score">Max score</label><select class="settings-input" id="random-max-score"></select></div>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:4px">
+      <button class="settings-btn" id="randomCancel">Cancel</button>
+      <button class="settings-btn settings-btn-primary" id="randomGo">Roll 🎲</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fix match -->
+<div class="modal" id="match-modal" role="dialog" aria-modal="true" aria-label="Fix match">
+  <div class="settings-content" style="width:640px">
+    <h2>Fix match</h2>
+    <div class="settings-sub">Search TMDB and pick the correct film. This replaces the synopsis, cast, artwork and rating.</div>
+    <div style="display:flex;gap:10px;margin-bottom:18px">
+      <input type="text" class="settings-input" id="match-search-input" placeholder="Search film title…" style="margin-bottom:0">
+      <button class="settings-btn settings-btn-primary" id="matchSearchBtn">Search</button>
+    </div>
+    <div id="match-results" style="max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:9px"></div>
+    <div style="margin-top:18px;text-align:right">
+      <button class="settings-btn" id="matchCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shortcuts -->
+<div class="modal" id="help-modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <div class="settings-content" style="width:460px">
+    <h2>Keyboard shortcuts</h2>
+    <div class="settings-sub">Everything below works from the library view.</div>
+    <div class="keys-grid">
+      <kbd>/</kbd><span>Focus search</span>
+      <kbd>Esc</kbd><span>Close / step back one level</span>
+      <kbd>←</kbd> <span>Previous film (in a film)</span>
+      <kbd>→</kbd> <span>Next film (in a film)</span>
+      <kbd>Backspace</kbd><span>Back to the previous film</span>
+      <kbd>Space</kbd><span>Play the open film</span>
+      <kbd>R</kbd><span>Random film</span>
+      <kbd>D</kbd><span>Toggle discover</span>
+      <kbd>F</kbd><span>Fullscreen</span>
+      <kbd>?</kbd><span>This panel</span>
+    </div>
+    <div style="margin-top:22px;text-align:right"><button class="settings-btn" id="helpClose">Close</button></div>
+  </div>
+</div>
+
+<!-- Delete confirmation -->
+<div class="modal" id="delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-body">
+  <div class="confirm-content">
+    <h2 id="delete-title">Delete this film permanently?</h2>
+    <p id="delete-body"></p>
+    <div class="confirm-path" id="delete-path"></div>
+    <div class="confirm-actions">
+      <button class="btn-pill" id="deleteCancel" type="button">Cancel</button>
+      <button class="btn-pill btn-danger" id="deleteConfirm" type="button">Delete permanently</button>
+    </div>
+  </div>
+</div>
+
+<!-- Film detail -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Film details">
+  <div class="modal-content">
+    <div class="modal-toolbar">
+      <div>
+        <button class="tool-btn" id="modal-back-btn" aria-label="Back" hidden>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+        </button>
+      </div>
+      <div>
+        <button class="tool-btn" id="modal-refresh-btn" aria-label="Refresh metadata">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+        <button class="tool-btn" id="modal-close-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M20 4L4 20"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="modal-banner-container"><img class="modal-banner-img" id="modal-banner-img" src="" alt=""></div>
+
+    <div class="modal-scroll-area" id="modal-scroll-area" tabindex="-1">
+      <div class="modal-hero">
+      <div class="modal-top-section">
+        <div class="modal-poster-wrapper"><img class="modal-main-poster" id="modal-main-poster" src="" alt=""></div>
+        <div class="modal-info-wrapper">
+          <div class="info-top">
+          <h1 class="modal-title" id="modal-title"></h1>
+          <div class="modal-details" id="modal-details"></div>
+          <div class="modal-details" id="modal-genres"></div>
+          <div class="modal-tagline" id="modal-tagline"></div>
+          <div class="modal-overview" id="modal-overview"></div>
+          </div>
+          <div class="modal-bottom-actions">
+            <div class="modal-crew">
+              <div><span class="crew-label">Director:</span> <span id="modal-director"></span></div>
+              <div><span class="crew-label">Cast:</span> <span id="modal-cast"></span></div>
+            </div>
+            <div style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+              <div style="display:flex;gap:14px;align-items:center">
+                <button class="play-btn" id="modal-play-btn">▶ Play</button>
+                <button class="folder-btn" id="modal-folder-btn"><svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="currentColor" aria-hidden="true"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>Open</button>
+                <button class="delete-btn" id="modal-delete-btn">🗑 Delete</button>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;margin-left:auto">
+                <button class="icon-action-btn" id="modal-subs-btn">💬</button>
+                <button class="icon-action-btn" id="modal-fix-btn">🔍</button>
+                <button class="icon-action-btn" id="modal-trailer-btn" style="display:none">🍿</button>
+                <button class="icon-action-btn" id="modal-lbxd-btn">🎞️</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      </div>
+      <hr class="modal-divider">
+      <div class="related-sections-container">
+        <div class="related-section" id="related-directors-section">
+          <div class="related-title">More by <span id="director-name-label"></span></div>
+          <div class="related-list" id="related-directors-list"></div>
+        </div>
+        <div class="related-section" id="related-actors-section">
+          <div class="related-title">More with this cast</div>
+          <div class="related-list" id="related-actors-list"></div>
+        </div>
+        <div id="related-genres-container"></div>
+        <div class="related-section" id="related-year-section">
+          <div class="related-title">Released in <span id="year-name-label"></span></div>
+          <div class="related-list" id="related-year-list"></div>
+        </div>
+        <div id="no-related-msg">No related films in your library.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================ HELPERS ============================ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+function toast(msg, kind = "") {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, kind === 'err' ? 5200 : 2800);
+}
+
+/* Scroll lock: counted, so stacked modals cannot unlock each other early. */
+let lockCount = 0;
+function lockScroll() { if (++lockCount === 1) document.body.classList.add('scroll-locked'); }
+function unlockScroll() { if (lockCount > 0 && --lockCount === 0) document.body.classList.remove('scroll-locked'); }
+
+function formatBytes(bytes) {
+  if (!bytes) return '—';
+  const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 2 ? 2 : 0)) + ' ' + sizes[i];
+}
+function formatDuration(mins) {
+  mins = Number(mins) || 0;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
+
+/* ============================ STATE ============================ */
+const STORE_KEY = 'framed.state.v2';
+const OLD_STORE_KEY = 'filmapp.state.v2';   // read once so the upgrade keeps your sort and density
+const DEFAULT_STATE = {
+  search: '', genre: 'all', primarySort: 'title_asc', secondarySort: 'none',
+  density: 'comfortable', view: 'library', ignoreArticles: true
+};
+let state = { ...DEFAULT_STATE };
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem(OLD_STORE_KEY);
+    if (raw) state = { ...DEFAULT_STATE, ...JSON.parse(raw) };
+  } catch (e) { /* corrupt storage should never block startup */ }
+}
+const saveState = debounce(() => {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+}, 250);
+
+let movies = [];
+let filteredMoviesList = [];
+let isAppFullscreen = false;
+let isFetchingDiscover = false;
+let libraryLoaded = false;
+
+/* ============================ SORTING ============================ */
+/* A stable, total ordering. Every comparator falls back to the title so the
+   result never depends on the order rows happened to come out of SQLite. */
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const ARTICLE_RE = /^(?:the|a|an)\s+/i;
+const sortKey = t => {
+  const s = String(t || '').trim();
+  return state.ignoreArticles ? s.replace(ARTICLE_RE, '').trim() : s;
+};
+
+function byTitle(a, b) {
+  return collator.compare(sortKey(a.title), sortKey(b.title)) ||
+         collator.compare(a.title || '', b.title || '');
+}
+const COMPARATORS = {
+  title_asc:     byTitle,
+  title_desc:    (a, b) => -byTitle(a, b),
+  rating_desc:   (a, b) => (b.metadata.rating || 0) - (a.metadata.rating || 0),
+  year_desc:     (a, b) => (b.year || 0) - (a.year || 0),
+  year_asc:      (a, b) => (a.year || 0) - (b.year || 0),
+  duration_asc:  (a, b) => (a.duration || 0) - (b.duration || 0),
+  duration_desc: (a, b) => (b.duration || 0) - (a.duration || 0),
+  size_desc:     (a, b) => (b.size || 0) - (a.size || 0),
+  added_desc:    (a, b) => (b.added_at || 0) - (a.added_at || 0),
+  none:          () => 0
+};
+/* Menu model for the sort popover. `field` stops the second level repeating
+   the first (Title A–Z, then Title Z–A would never change anything). */
+const SORT_OPTIONS = [
+  { key: 'title_asc',     label: 'Title A–Z',      field: 'title' },
+  { key: 'title_desc',    label: 'Title Z–A',      field: 'title' },
+  { key: 'added_desc',    label: 'Recently added', field: 'added' },
+  { key: 'rating_desc',  label: 'Highest rated',  field: 'rating' },
+  { key: 'year_desc',     label: 'Newest release', field: 'year' },
+  { key: 'year_asc',      label: 'Oldest release', field: 'year' },
+  { key: 'duration_asc',  label: 'Shortest',       field: 'duration' },
+  { key: 'duration_desc', label: 'Longest',        field: 'duration' },
+  { key: 'size_desc',     label: 'Largest file',   field: 'size' }
+];
+const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map(o => [o.key, o.label]));
+const sortField = k => (SORT_OPTIONS.find(o => o.key === k) || {}).field || null;
+function compareBy(a, b, key) { return (COMPARATORS[key] || COMPARATORS.none)(a, b); }
+
+/* ============================ GENRE COLOURS ============================ */
+/* Hashed, not random: a genre keeps the same colour across sessions. */
+const genreColorCache = {};
+function getGenreStyles(genre) {
+  if (!genreColorCache[genre]) {
+    let h = 0;
+    for (let i = 0; i < genre.length; i++) h = (h * 31 + genre.charCodeAt(i)) >>> 0;
+    const hue = h % 360, sat = 72 + (h >> 9) % 18, light = 66 + (h >> 5) % 8;
+    genreColorCache[genre] = {
+      text: `hsl(${hue},${sat}%,${light}%)`,
+      bg: `hsla(${hue},${sat}%,${light}%,.15)`,
+      border: `hsla(${hue},${sat}%,${light}%,.32)`
+    };
+  }
+  return genreColorCache[genre];
+}
+
+/* ============================ DATA ============================ */
+const byFolder = folder => movies.find(m => m.folder === folder);
+
+async function fetchMovies({ silent = false } = {}) {
+  try {
+    const res = await fetch('/api/movies');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    movies = await res.json();
+    libraryLoaded = true;
+
+    $('film-count-display').textContent = `${movies.length} film${movies.length === 1 ? '' : 's'}`;
+
+    const genres = new Set();
+    movies.forEach(m => (m.metadata.genres || []).forEach(g => genres.add(g)));
+    const filter = $('genreFilter');
+    filter.innerHTML = '<option value="all">All genres</option>' +
+      Array.from(genres).sort(collator.compare).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    filter.value = genres.has(state.genre) ? state.genre : (state.genre = 'all');
+
+    populateRandomizerDropdowns();
+    renderMovies();
+    renderStatus();
+  } catch (e) {
+    libraryLoaded = true;
+    if (!silent) toast('Could not load the library. Is the backend running?', 'err');
+    renderMovies();
+    renderStatus();
+  }
+}
+
+/* ============================ RENDER ============================ */
+function applyFilters() {
+  const term = state.search.toLowerCase().trim();
+  const terms = term ? term.split(/\s+/).filter(Boolean) : [];
+
+  let list = movies.filter(m => {
+    if (state.genre !== 'all' && !(m.metadata.genres || []).includes(state.genre)) return false;
+    if (!terms.length) return true;
+    const haystack = `${m.title} ${m.year} ${m.metadata.director} ${m.metadata.cast} ${(m.metadata.genres || []).join(' ')}`.toLowerCase();
+    return terms.every(t => haystack.includes(t));
+  });
+
+  const { primarySort, secondarySort } = state;
+  list.sort((a, b) =>
+    compareBy(a, b, primarySort) ||
+    (secondarySort !== 'none' ? compareBy(a, b, secondarySort) : 0) ||
+    byTitle(a, b)
+  );
+  return list;
+}
+
+function cardTemplate(movie) {
+  const card = document.createElement('button');
+  card.className = 'card';
+  card.type = 'button';
+  card.dataset.folder = movie.folder;
+
+  const poster = movie.has_poster
+    ? `<img class="poster" src="/api/poster?folder=${encodeURIComponent(movie.folder)}" loading="lazy" alt="">`
+    : `<div class="poster-empty">${esc(movie.title)}</div>`;
+
+  // Every card carries its quality labels, all in one acrylic style.
+  const badges = [];
+  const res = movie.metadata.resolution;
+  if (res && res !== 'Unknown') badges.push(`<span class="badge">${esc(res)}</span>`);
+  if (movie.metadata.hdr) badges.push('<span class="badge">HDR</span>');
+
+  const genres = movie.metadata.genres || [];
+  const genreStr = genres.slice(0, 2).join(', ') + (genres.length > 2 ? ' +' : '');
+  const rating = movie.metadata.rating ? movie.metadata.rating.toFixed(1) : '—';
+
+  card.innerHTML = `
+    <div class="poster-container">
+      ${poster}
+      ${badges.length ? `<div class="card-badges">${badges.join('')}</div>` : ''}
+      <div class="card-hover-play"><span data-play role="button" aria-label="Play ${esc(movie.title)}"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></div>
+    </div>
+    <div class="info">
+      <div class="title">${esc(movie.title)}</div>
+      <div class="meta">
+        <span>${esc(movie.year)} · ${formatDuration(movie.duration)}</span>
+        ${movie.metadata.has_subtitles ? '<span class="cc-tag">CC</span>' : ''}
+      </div>
+      <div class="card-bottom">
+        <span class="genre-text">${esc(genreStr)}</span>
+        <span class="card-rating">${rating}</span>
+      </div>
+    </div>`;
+  return card;
+}
+
+function renderMovies() {
+  const grid = $('movie-grid');
+  filteredMoviesList = applyFilters();
+
+  $('resultCount').textContent = libraryLoaded
+    ? `${filteredMoviesList.length}${filteredMoviesList.length !== movies.length ? ' of ' + movies.length : ''} film${movies.length === 1 ? '' : 's'}`
+    : '';
+
+  renderChips();
+  grid.innerHTML = '';
+
+  if (!libraryLoaded) {
+    for (let i = 0; i < 12; i++) {
+      const sk = document.createElement('div');
+      sk.className = 'skeleton';
+      grid.appendChild(sk);
+    }
+    buildRail();
+    return;
+  }
+
+  if (!movies.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="em-icon">🎬</div><h3>Your library is empty</h3>
+      <p>Check the film folder in Settings, then run a rescan. Films need a year in the name, for example <em>Star Wars (1977)</em> or <em>Star.Wars.1977.1080p.mkv</em>.</p>
+      <button class="settings-btn" onclick="document.getElementById('settingsBtn').click()">Open settings</button></div>`;
+    buildRail();
+    return;
+  }
+
+  if (!filteredMoviesList.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="em-icon">🔍</div><h3>No films match</h3>
+      <p>Nothing in your library fits the current filters.</p>
+      <button class="settings-btn" onclick="resetFilters()">Clear all filters</button></div>`;
+    buildRail();
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  filteredMoviesList.forEach(m => frag.appendChild(cardTemplate(m)));
+  grid.appendChild(frag);
+  buildRail();
+}
+
+$('movie-grid').addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const movie = byFolder(card.dataset.folder);
+  if (!movie) return;
+  // The play disc on the poster plays; the rest of the card opens the film.
+  if (e.target.closest('[data-play]')) { playMovie(movie); return; }
+  openFilm(movie);
+});
+
+/* ---- Active filter chips: remove one filter without losing the rest.
+   These now render inline in the navbar, next to the library path. ---- */
+function renderChips() {
+  const chips = [];
+  if (state.search) chips.push({ key: 'search', label: `<b>Search</b> ${esc(state.search)}` });
+  if (state.genre !== 'all') chips.push({ key: 'genre', label: `<b>Genre</b> ${esc(state.genre)}` });
+
+  const box = $('activeChips');
+  box.innerHTML = chips.map(c =>
+    `<span class="chip">${c.label}<button data-clear="${c.key}" aria-label="Remove filter">&times;</button></span>`
+  ).join('') + (chips.length > 1 ? '<button class="chip-clear" data-clear="all">Clear all</button>' : '');
+}
+
+$('activeChips').addEventListener('click', e => {
+  const key = e.target.dataset.clear;
+  if (!key) return;
+  if (key === 'all') return resetFilters();
+  if (key === 'search') { state.search = ''; $('search').value = ''; }
+  else if (key === 'genre') { state.genre = 'all'; $('genreFilter').value = 'all'; }
+  syncSelectHighlight(); saveState(); renderMovies();
+});
+
+function resetFilters() {
+  Object.assign(state, { search: '', genre: 'all', primarySort: 'title_asc', secondarySort: 'none' });
+  $('search').value = ''; $('genreFilter').value = 'all';
+  syncSelectHighlight(); saveState(); renderMovies();
+}
+window.resetFilters = resetFilters;
+
+function syncSelectHighlight() {
+  $('genreFilter').classList.toggle('is-active', state.genre !== 'all');
+  $('searchClear').style.display = state.search ? 'block' : 'none';
+  updateSortUI();
+}
+function applyDensity() {
+  const sizes = { compact: '156px', comfortable: '210px', large: '280px' };
+  document.documentElement.style.setProperty('--card-min', sizes[state.density] || sizes.comfortable);
+  document.querySelectorAll('#settingsDensity button').forEach(b =>
+    b.classList.toggle('active', b.dataset.density === state.density));
+}
+
+/* ---- Control wiring ---- */
+$('search').addEventListener('input', debounce(e => {
+  state.search = e.target.value; syncSelectHighlight(); saveState(); renderMovies();
+}, 140));
+$('searchClear').addEventListener('click', () => {
+  state.search = ''; $('search').value = ''; syncSelectHighlight(); saveState(); renderMovies(); $('search').focus();
+});
+$('genreFilter').addEventListener('change', e => { state.genre = e.target.value; syncSelectHighlight(); saveState(); renderMovies(); });
+
+/* ---- Sort: one button, one popover holding both levels ---- */
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
+function renderSortMenu() {
+  const row = (o, selected, disabled, group) =>
+    `<button class="sort-row" type="button" data-group="${group}" data-key="${o.key}" aria-pressed="${selected}"${disabled ? ' disabled' : ''}><span>${esc(o.label)}</span>${CHECK_SVG}</button>`;
+  $('sortPrimaryList').innerHTML = SORT_OPTIONS.map(o => row(o, o.key === state.primarySort, false, 'primary')).join('');
+  const pf = sortField(state.primarySort);
+  $('sortSecondaryList').innerHTML =
+    row({ key: 'none', label: 'None' }, state.secondarySort === 'none', false, 'secondary') +
+    SORT_OPTIONS.map(o => row(o, o.key === state.secondarySort, o.field === pf, 'secondary')).join('');
+}
+
+function updateSortUI() {
+  const custom = state.primarySort !== 'title_asc' || state.secondarySort !== 'none';
+  const first = SORT_LABELS[state.primarySort] || SORT_LABELS.title_asc;
+  $('sortLabel').textContent = state.secondarySort !== 'none'
+    ? `${first} · ${SORT_LABELS[state.secondarySort] || ''}` : first;
+  $('sortBtn').classList.toggle('is-active', custom);
+  $('sortReset').style.visibility = custom ? 'visible' : 'hidden';
+  if (!$('sortPop').hidden) renderSortMenu();
+}
+
+function openSort() {
+  renderSortMenu();
+  const pop = $('sortPop'), r = $('sortBtn').getBoundingClientRect();
+  pop.hidden = false;
+  pop.style.top = Math.round(r.bottom + 8) + 'px';
+  pop.style.right = Math.max(12, Math.round(window.innerWidth - r.right)) + 'px';
+  $('sortBtn').setAttribute('aria-expanded', 'true');
+}
+function closeSort() {
+  if ($('sortPop').hidden) return;
+  $('sortPop').hidden = true;
+  $('sortBtn').setAttribute('aria-expanded', 'false');
+}
+function afterSortChange() { syncSelectHighlight(); saveState(); renderMovies(); }
+
+$('sortBtn').addEventListener('click', () => ($('sortPop').hidden ? openSort() : closeSort()));
+document.addEventListener('pointerdown', e => {
+  if (!$('sortPop').hidden && !$('sortPop').contains(e.target) && !$('sortBtn').contains(e.target)) closeSort();
+});
+window.addEventListener('resize', closeSort);
+$('sortPop').addEventListener('click', e => {
+  const b = e.target.closest('.sort-row');
+  if (!b || b.disabled) return;
+  if (b.dataset.group === 'primary') {
+    state.primarySort = b.dataset.key;
+    if (state.secondarySort !== 'none' &&
+        (state.secondarySort === state.primarySort || sortField(state.secondarySort) === sortField(state.primarySort)))
+      state.secondarySort = 'none';
+  } else {
+    state.secondarySort = b.dataset.key;
+  }
+  afterSortChange();
+});
+$('sortReset').addEventListener('click', () => {
+  state.primarySort = 'title_asc'; state.secondarySort = 'none'; afterSortChange();
+});
+$('settingsDensity').addEventListener('click', e => {
+  if (!e.target.dataset.density) return;
+  state.density = e.target.dataset.density; applyDensity(); saveState();
+});
+$('homeBtn').addEventListener('click', () => {
+  if (state.view !== 'library') toggleMainView();
+  resetFilters();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+/* ============================ FILM MODAL + HISTORY NAV ============================ */
+/* The film view is a navigable stack. Opening a related film pushes onto the
+   stack (and onto browser history) so Back steps through films one at a time
+   instead of dumping you at the top of the library. */
+let modalTrail = [];        // folders, deepest last
+let modalEntryFolder = null;// the card you originally clicked
+let libraryScrollY = 0;
+let filmOpen = false;
+let lastFocused = null;
+let ignoreNextPop = false;
+
+try { history.replaceState({ filmTrail: [] }, ''); } catch (e) {}
+
+function openFilm(movie, { push = true, replace = false } = {}) {
+  if (!movie) return;
+  if (!filmOpen) {
+    libraryScrollY = window.scrollY;
+    modalEntryFolder = movie.folder;
+    lastFocused = document.activeElement;
+    lockScroll();
+    filmOpen = true;
+  }
+  modalTrail.push(movie.folder);
+  // Arrow-key paging replaces the current entry so history depth always equals
+  // trail depth; otherwise closing would leave orphaned entries that a later
+  // Back press would resurrect.
+  try {
+    const entry = { filmTrail: modalTrail.slice() };
+    if (replace) history.replaceState(entry, '');
+    else if (push) history.pushState(entry, '');
+  } catch (e) {}
+  renderFilm(movie);
+}
+
+function goBackFilm() {
+  if (modalTrail.length > 1) history.back();
+  else closeFilm();
+}
+
+function closeFilm() {
+  const depth = modalTrail.length;
+  hideFilm();
+  if (depth > 0) { ignoreNextPop = true; try { history.go(-depth); } catch (e) {} }
+}
+
+function hideFilm() {
+  if (!filmOpen) return;
+  const lastFolder = modalTrail[modalTrail.length - 1] || modalEntryFolder;
+  modalTrail = [];
+  filmOpen = false;
+  $('modal').style.display = 'none';
+  unlockScroll();
+
+  // Land back where you were, on the film you were actually looking at.
+  requestAnimationFrame(() => {
+    let target = null;
+    if (lastFolder && lastFolder !== modalEntryFolder) {
+      target = Array.from(document.querySelectorAll('.card')).find(c => c.dataset.folder === lastFolder);
+    }
+    try {
+      if (target) {
+        if (target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: 'auto' });
+        target.classList.add('card--flash');
+        setTimeout(() => target.classList.remove('card--flash'), 1500);
+        target.focus({ preventScroll: true });
+      } else {
+        window.scrollTo(0, libraryScrollY);
+        if (lastFocused && document.contains(lastFocused)) lastFocused.focus({ preventScroll: true });
+      }
+    } catch (e) { /* never let focus restoration break closing */ }
+  });
+}
+
+window.addEventListener('popstate', e => {
+  if (ignoreNextPop) { ignoreNextPop = false; return; }
+  const trail = (e.state && e.state.filmTrail) || [];
+  if (!trail.length) { hideFilm(); return; }
+  modalTrail = trail.slice();
+  const movie = byFolder(trail[trail.length - 1]);
+  if (movie) renderFilm(movie); else hideFilm();
+});
+
+const currentFilm = () => byFolder(modalTrail[modalTrail.length - 1]);
+
+function renderFilm(movie) {
+  const meta = movie.metadata;
+  $('modal-back-btn').hidden = modalTrail.length <= 1;
+
+  $('modal-title').textContent = movie.title;
+  $('modal-tagline').textContent = meta.tagline || '';
+  $('modal-overview').textContent = meta.overview || '';
+
+  const pills = [];
+  pills.push(`<span class="detail-pill score-bubble">★ ${meta.rating ? meta.rating.toFixed(1) : '—'}</span>`);
+  pills.push(`<span class="detail-pill">${esc(movie.year)}</span>`);
+  pills.push(`<span class="detail-pill">${formatDuration(movie.duration)}</span>`);
+  if (meta.certification) pills.push(`<span class="detail-pill">${esc(meta.certification)}</span>`);
+  if (meta.has_subtitles) pills.push('<span class="detail-pill">CC</span>');
+  if (meta.resolution && meta.resolution !== 'Unknown') pills.push(`<span class="detail-pill">${esc(meta.resolution)}</span>`);
+  if (meta.hdr) pills.push('<span class="detail-pill">HDR</span>');
+  if (meta.audio && meta.audio !== 'Unknown') pills.push(`<span class="detail-pill">${esc(meta.audio)}</span>`);
+  pills.push(`<span class="detail-pill">${formatBytes(movie.size)}</span>`);
+  $('modal-details').innerHTML = pills.join('');
+
+  $('modal-genres').innerHTML = (meta.genres || []).map(g => {
+    const s = getGenreStyles(g);
+    return `<button class="detail-pill" data-genre="${esc(g)}" style="background:linear-gradient(${s.bg},${s.bg}),rgba(22,22,22,.62);border-color:${s.border};color:${s.text};cursor:pointer">${esc(g)}</button>`;
+  }).join('');
+
+  $('modal-director').innerHTML = entityLinks(meta.director);
+  $('modal-cast').innerHTML = entityLinks(meta.cast);
+
+  const poster = $('modal-main-poster');
+  poster.style.display = movie.has_poster ? 'block' : 'none';
+  if (movie.has_poster) poster.src = `/api/poster?folder=${encodeURIComponent(movie.folder)}&t=${movie.__v || 0}`;
+
+  const banner = $('modal-banner-img');
+  const bannerSrc = movie.has_backdrop ? 'backdrop' : (movie.has_poster ? 'poster' : null);
+  banner.style.display = bannerSrc ? 'block' : 'none';
+  if (bannerSrc) banner.src = `/api/${bannerSrc}?folder=${encodeURIComponent(movie.folder)}&t=${movie.__v || 0}`;
+
+  const trailerBtn = $('modal-trailer-btn');
+  trailerBtn.style.display = meta.trailer_url ? 'inline-flex' : 'none';
+
+  buildRelated(movie);
+  $('modal').style.display = 'flex';
+  fitHero($('modal'));
+  $('modal-scroll-area').scrollTop = 0;
+  $('modal-scroll-area').focus({ preventScroll: true });
+}
+
+function entityLinks(csv) {
+  if (!csv || csv === 'N/A') return 'N/A';
+  return csv.split(', ').filter(Boolean)
+    .map(n => `<span class="link-text" data-entity="${esc(n)}">${esc(n)}</span>`).join(', ');
+}
+
+/* Clicking a name or genre inside a film filters the library by it. */
+$('modal').addEventListener('click', e => {
+  const entity = e.target.dataset.entity;
+  const genre = e.target.dataset.genre;
+  if (entity) {
+    closeFilm();
+    state.search = entity; $('search').value = entity;
+    syncSelectHighlight(); saveState(); renderMovies();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (genre) {
+    closeFilm();
+    state.genre = genre; $('genreFilter').value = genre;
+    syncSelectHighlight(); saveState(); renderMovies();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+function relatedCard(m, subtitle = '') {
+  const card = document.createElement('button');
+  card.className = 'related-card';
+  card.type = 'button';
+  card.dataset.folder = m.folder;
+  const img = m.has_poster
+    ? `<img src="/api/poster?folder=${encodeURIComponent(m.folder)}" loading="lazy" alt="">`
+    : `<div class="poster-empty" style="font-size:.68rem">${esc(m.title)}</div>`;
+  card.innerHTML = `
+    <div class="related-card-poster-wrapper">${img}</div>
+    <div class="related-card-title">${esc(m.title)}</div>
+    ${subtitle ? `<div class="related-card-meta" style="color:#fff">${esc(subtitle)}</div>` : ''}
+    <div class="related-card-meta"><span style="color:var(--gold);font-weight:800">${m.metadata.rating ? m.metadata.rating.toFixed(1) : '—'}</span> · ${formatDuration(m.duration)}</div>`;
+  card.addEventListener('click', () => openFilm(m));
+  return card;
+}
+
+function fillSection(sectionId, listId, items, labelId, labelText) {
+  const section = $(sectionId), list = $(listId);
+  list.innerHTML = ''; list.scrollLeft = 0;
+  if (!items.length) { section.style.display = 'none'; return false; }
+  if (labelId) $(labelId).textContent = labelText;
+  items.forEach(entry => list.appendChild(
+    entry.movie ? relatedCard(entry.movie, entry.subtitle) : relatedCard(entry)));
+  section.style.display = 'block';
+  return true;
+}
+
+function buildRelated(movie) {
+  const others = movies.filter(m => m.folder !== movie.folder);
+  const byRating = (a, b) => (b.metadata.rating || 0) - (a.metadata.rating || 0) || byTitle(a, b);
+  let has = false;
+
+  const director = movie.metadata.director;
+  const sameDirector = (director && director !== 'N/A')
+    ? others.filter(m => m.metadata.director === director).sort(byRating) : [];
+  has = fillSection('related-directors-section', 'related-directors-list', sameDirector, 'director-name-label', director) || has;
+
+  const cast = (movie.metadata.cast && movie.metadata.cast !== 'N/A') ? movie.metadata.cast.split(', ') : [];
+  const castMatches = [];
+  if (cast.length) {
+    others.forEach(m => {
+      const theirs = (m.metadata.cast || '').split(', ');
+      const shared = cast.filter(actor => actor && theirs.includes(actor));
+      if (shared.length) castMatches.push({ movie: m, subtitle: shared[0] });
+    });
+    castMatches.sort((a, b) => byRating(a.movie, b.movie));
+  }
+  has = fillSection('related-actors-section', 'related-actors-list', castMatches) || has;
+
+  const genreBox = $('related-genres-container');
+  genreBox.innerHTML = '';
+  (movie.metadata.genres || []).forEach(genre => {
+    const sameGenre = others.filter(m => (m.metadata.genres || []).includes(genre)).sort(byRating);
+    if (!sameGenre.length) return;
+    const section = document.createElement('div');
+    section.className = 'related-section';
+    section.style.display = 'block';
+    const title = document.createElement('div');
+    title.className = 'related-title';
+    title.innerHTML = `More <span style="color:${getGenreStyles(genre).text}">${esc(genre)}</span>`;
+    const list = document.createElement('div');
+    list.className = 'related-list';
+    sameGenre.forEach(m => list.appendChild(relatedCard(m)));
+    section.append(title, list);
+    genreBox.appendChild(section);
+    has = true;
+  });
+
+  const sameYear = others.filter(m => m.year === movie.year).sort(byRating);
+  has = fillSection('related-year-section', 'related-year-list', sameYear, 'year-name-label', movie.year) || has;
+
+  $('no-related-msg').style.display = has ? 'none' : 'block';
+  enhanceRows();
+}
+
+/* Each row gets a left and right arrow instead of a scrollbar. The right one shows
+   while there is more to the right, the left one once you have scrolled. */
+const ARROW_SVG = dir => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+function enhanceRows() {
+  document.querySelectorAll('#modal .related-list').forEach(list => {
+    if (list.parentElement.classList.contains('row-wrap')) { list._arrows(); return; }
+    const wrap = document.createElement('div');
+    wrap.className = 'row-wrap';
+    list.parentNode.insertBefore(wrap, list);
+    wrap.appendChild(list);
+    const make = dir => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'row-arrow ' + (dir < 0 ? 'prev' : 'next');
+      b.setAttribute('aria-label', dir < 0 ? 'Scroll left' : 'Scroll right');
+      b.innerHTML = ARROW_SVG(dir);
+      b.addEventListener('click', () => list.scrollBy({ left: dir * Math.max(240, list.clientWidth * 0.85), behavior: 'smooth' }));
+      return b;
+    };
+    const prev = make(-1), next = make(1);
+    wrap.append(prev, next);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = list.scrollWidth - list.clientWidth;
+      prev.classList.toggle('show', list.scrollLeft > 2);
+      next.classList.toggle('show', list.scrollLeft < max - 2);
+    };
+    list._arrows = () => { if (!raf) raf = requestAnimationFrame(update); };
+    list.addEventListener('scroll', list._arrows, { passive: true });
+    new ResizeObserver(list._arrows).observe(list);
+    list._arrows();
+  });
+}
+
+/* ---- Film actions ---- */
+$('modal-close-btn').addEventListener('click', closeFilm);
+$('modal-back-btn').addEventListener('click', goBackFilm);
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeFilm(); });
+
+async function postJSON(url, body) {
+  const res = await fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  return { ok: res.ok && data.status !== 'error', data };
+}
+
+/* Play: mpv opens on the main display and Framed steps over to the other one,
+   going fullscreen on the film's details page (see api_play in app.py). */
+async function playMovie(movie) {
+  if (!movie) return;
+  const cur = currentFilm();
+  if (!filmOpen || !cur || cur.folder !== movie.folder) openFilm(movie);   // show the details page first
+  // The backend leaves fullscreen, moves the window to the other display and re-enters it there.
+  const { ok, data } = await postJSON('/api/play', { path: movie.path, app_fullscreen: isAppFullscreen });
+  if (!ok) return toast(data.message || 'Could not start playback.', 'err');
+  if (typeof data.fullscreen === 'boolean') isAppFullscreen = data.fullscreen;
+  toast(data.dual ? 'Playing on your main display' : 'Playing in MPV', 'ok');
+}
+$('modal-play-btn').addEventListener('click', () => playMovie(currentFilm()));
+
+$('modal-folder-btn').addEventListener('click', async () => {
+  const movie = currentFilm();
+  if (movie && !(await postJSON('/api/folder', { folder: movie.folder })).ok)
+    toast('Could not open the folder.', 'err');
+});
+
+/* Delete is permanent (no Recycle Bin), so the dialog is the only safeguard:
+   it names the film, the exact folder and the space freed, and focus starts on
+   Cancel so a stray Enter or Space can never delete anything. */
+let deleteTarget = null;
+$('modal-delete-btn').addEventListener('click', () => {
+  const movie = currentFilm();
+  if (!movie) return;
+  deleteTarget = movie;
+  $('delete-title').textContent = `Delete “${movie.title}”${movie.year ? ' (' + movie.year + ')' : ''} permanently?`;
+  $('delete-body').textContent = 'This removes the film’s folder and everything in it from your drive' +
+    (movie.size ? ` and frees ${formatBytes(movie.size)}` : '') + '. It does not go to the Recycle Bin and cannot be undone.';
+  $('delete-path').textContent = movie.folder;
+  $('deleteConfirm').disabled = false; $('deleteCancel').disabled = false;
+  $('deleteConfirm').textContent = 'Delete permanently';
+  openOverlay('delete-modal');
+  $('deleteCancel').focus();
+});
+$('deleteCancel').addEventListener('click', () => closeOverlay('delete-modal'));
+$('deleteConfirm').addEventListener('click', async () => {
+  const movie = deleteTarget;
+  if (!movie) return;
+  $('deleteConfirm').disabled = true; $('deleteCancel').disabled = true;
+  $('deleteConfirm').textContent = 'Deleting…';
+  const { ok, data } = await postJSON('/api/delete', { folder: movie.folder });
+  closeOverlay('delete-modal');
+  deleteTarget = null;
+  if (!ok) return toast(data.message || 'Delete failed.', 'err');
+  toast(`Deleted ${movie.title}${movie.size ? ' · ' + formatBytes(movie.size) + ' freed' : ''}`, 'ok');
+  closeFilm();
+  await fetchMovies();
+});
+
+$('modal-lbxd-btn').addEventListener('click', () => {
+  const movie = currentFilm(); if (!movie) return;
+  const id = movie.metadata.tmdb_id;
+  window.open(id && id !== 'N/A'
+    ? `https://letterboxd.com/tmdb/${id}`
+    : `https://letterboxd.com/search/${encodeURIComponent(movie.title + ' ' + movie.year)}/`, '_blank');
+});
+$('modal-trailer-btn').addEventListener('click', () => {
+  const movie = currentFilm();
+  if (movie && movie.metadata.trailer_url) window.open(movie.metadata.trailer_url, '_blank');
+});
+$('modal-subs-btn').addEventListener('click', () => {
+  const movie = currentFilm(); if (!movie) return;
+  const slug = movie.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  window.open(`https://www.opensubtitles.com/en/movies/${movie.year || ''}-${slug}`, '_blank');
+});
+
+$('modal-refresh-btn').addEventListener('click', async () => {
+  const movie = currentFilm(); if (!movie) return;
+  const svg = $('modal-refresh-btn').querySelector('svg');
+  svg.classList.add('spinning');
+  try {
+    const { ok } = await postJSON('/api/refresh_movie', { folder: movie.folder });
+    if (!ok) return toast('Could not refresh metadata.', 'err');
+    await fetchMovies();
+    const updated = byFolder(movie.folder);
+    if (updated) { updated.__v = Date.now(); renderFilm(updated); }
+    toast('Metadata refreshed', 'ok');
+  } catch (e) {
+    toast('Network error while refreshing.', 'err');
+  } finally { svg.classList.remove('spinning'); }
+});
+
+/* ============================ FIX MATCH ============================ */
+/* This button previously had no handler at all, so nothing happened on click. */
+$('modal-fix-btn').addEventListener('click', () => {
+  const movie = currentFilm(); if (!movie) return;
+  $('match-search-input').value = movie.title;
+  $('match-results').innerHTML = '<div style="color:var(--text-dim);padding:14px;text-align:center">Search to see candidates.</div>';
+  openOverlay('match-modal');
+  setTimeout(() => $('match-search-input').select(), 50);
+});
+
+async function searchTMDBForMatch() {
+  const query = $('match-search-input').value.trim();
+  const box = $('match-results');
+  if (!query) return;
+  box.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-dim)">Searching…</div>';
+  try {
+    const res = await fetch(`/api/search_tmdb?query=${encodeURIComponent(query)}`);
+    const results = await res.json();
+    if (!Array.isArray(results) || !results.length) {
+      box.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-dim)">No results. Try a different spelling, or check the TMDB key in Settings.</div>';
+      return;
+    }
+    box.innerHTML = results.slice(0, 20).map(r => `
+      <div class="match-row">
+        ${r.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${r.poster_path}" alt="" loading="lazy">` : '<div style="width:46px;height:69px;border-radius:5px;background:#1a1a1a;flex-shrink:0"></div>'}
+        <div class="mr-body">
+          <strong>${esc(r.title)}</strong> <span style="color:var(--text-dim)">(${r.release_date ? esc(r.release_date.slice(0, 4)) : '—'})</span>
+          <div class="mr-ov">${esc(r.overview || 'No synopsis.')}</div>
+        </div>
+        <button class="settings-btn settings-btn-primary" data-match="${r.id}">Use</button>
+      </div>`).join('');
+  } catch (e) {
+    box.innerHTML = '<div style="padding:14px;text-align:center;color:var(--danger)">Search failed.</div>';
+  }
+}
+
+$('matchSearchBtn').addEventListener('click', searchTMDBForMatch);
+$('match-search-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchTMDBForMatch(); } });
+
+$('match-results').addEventListener('click', async e => {
+  const id = e.target.dataset.match;
+  if (!id) return;
+  const movie = currentFilm();
+  if (!movie) return;
+  $('match-results').innerHTML = '<div style="padding:20px;text-align:center">Applying match…</div>';
+  const { ok, data } = await postJSON('/api/fix_match', { folder: movie.folder, tmdb_id: Number(id) });
+  closeOverlay('match-modal');
+  if (!ok) return toast(data.message || 'Could not apply that match.', 'err');
+  // The files are renamed to TMDB's title, so the film now lives at a new path.
+  const newFolder = data.folder || movie.folder;
+  if (newFolder !== movie.folder) {
+    modalTrail = modalTrail.map(f => (f === movie.folder ? newFolder : f));
+    if (modalEntryFolder === movie.folder) modalEntryFolder = newFolder;
+    try { history.replaceState({ filmTrail: modalTrail.slice() }, ''); } catch (e) {}
+  }
+  await fetchMovies();
+  const updated = byFolder(newFolder);
+  if (updated) { updated.__v = Date.now(); renderFilm(updated); }   // stay on the film
+  if (data.rename_error) toast('Match updated, but the files could not be renamed: ' + data.rename_error, 'err');
+  else toast(data.renamed ? `Match updated. Renamed to “${data.title}”` : 'Match updated', 'ok');
+});
+
+/* ============================ OVERLAYS ============================ */
+let overlayStack = [];
+function openOverlay(id) {
+  if (overlayStack.includes(id)) return;
+  overlayStack.push(id);
+  $(id).style.display = 'flex';
+  lockScroll();
+}
+function closeOverlay(id) {
+  const i = overlayStack.indexOf(id);
+  if (i === -1) return;
+  overlayStack.splice(i, 1);
+  $(id).style.display = 'none';
+  unlockScroll();
+}
+['settings-modal', 'random-modal', 'match-modal', 'help-modal', 'delete-modal'].forEach(id => {
+  $(id).addEventListener('click', e => { if (e.target === $(id)) closeOverlay(id); });
+});
+$('settingsCancel').addEventListener('click', () => closeOverlay('settings-modal'));
+$('randomCancel').addEventListener('click', () => closeOverlay('random-modal'));
+$('matchCancel').addEventListener('click', () => closeOverlay('match-modal'));
+$('helpClose').addEventListener('click', () => closeOverlay('help-modal'));
+$('helpBtn').addEventListener('click', () => openOverlay('help-modal'));
+
+/* ============================ SETTINGS ============================ */
+let appConf = {};
+async function loadConfig() {
+  try {
+    const conf = await (await fetch('/api/config')).json();
+    appConf = conf;
+    const dir = conf.FILMS_DIR || 'Framed';
+    $('homeBtn').textContent = dir;
+    document.title = 'Framed';
+    return conf;
+  } catch (e) { return {}; }
+}
+
+async function refreshDisplays() {
+  const hint = $('display-hint');
+  try {
+    const { count } = await (await fetch('/api/displays')).json();
+    const note = count >= 2 ? `${count} displays detected.`
+      : count === 1 ? 'Only one display detected, so Play will behave normally.'
+      : 'Display detection is not available on this system.';
+    hint.innerHTML = `<span class="st">${ICONS.screens}<span>${esc(note)}</span></span>`;
+  } catch (e) { hint.textContent = ''; }
+}
+
+$('settingsBtn').addEventListener('click', async () => {
+  const conf = await loadConfig();
+  $('config-films-dir').value = conf.FILMS_DIR || '';
+  $('config-mpv-path').value = conf.MPV_PATH || '';
+  $('config-tmdb-key').value = conf.TMDB_API_KEY || '';
+  $('opt-ignore-articles').checked = !!state.ignoreArticles;
+  $('opt-dual-display').checked = conf.DUAL_DISPLAY !== false;
+  $('config-mpv-screen').value = (conf.MPV_SCREEN === '' || conf.MPV_SCREEN == null) ? '' : String(conf.MPV_SCREEN);
+  setKeyVisible(false);
+  openOverlay('settings-modal');
+  $('settings-modal').querySelector('.set-body').scrollTop = 0;
+  checkAllPaths();
+  refreshHealth();
+  refreshDisplays();
+  loadUnmatched();
+});
+
+async function refreshHealth() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    const problems = [];
+    if (!s.ffprobe) problems.push('ffprobe was not found — new films cannot be imported until it is on your PATH.');
+    if (!s.library_exists) problems.push('The film folder above does not exist.');
+    const line = $('health-line');
+    if (problems.length) { line.className = 'status-line status-warn'; line.textContent = '⚠ ' + problems.join(' '); }
+    else if (s.last_scan && s.last_scan.finished_at) {
+      line.className = 'status-line';
+      line.textContent = `Last scan: ${s.last_scan.renamed} renamed, ${s.last_scan.imported} newly imported.`;
+    } else { line.className = 'status-line'; line.textContent = ''; }
+  } catch (e) {}
+}
+
+async function loadUnmatched() {
+  try {
+    const items = await (await fetch('/api/unmatched')).json();
+    const wrap = $('unmatched-wrap');
+    if (!Array.isArray(items) || !items.length) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'block'; wrap.open = false;
+    $('unmatched-count').textContent = `(${items.length})`;
+    $('unmatched-list').innerHTML = items.slice(0, 60)
+      .map(i => `<div>${esc(i.name)}<br><em>${esc(i.reason)}</em></div>`).join('');
+  } catch (e) { $('unmatched-wrap').style.display = 'none'; }
+}
+
+/* Live check marks next to the folder and player fields. */
+const PATH_FIELDS = [['config-films-dir', 'state-films', 'dir', 'Folder found', 'Folder not found'],
+                     ['config-shows-dir', 'state-shows', 'dir', 'Folder found', 'Folder not found'],
+                     ['config-mpv-path', 'state-mpv', 'file', 'Found', 'Not found']];
+async function checkPath([inputId, stateId, kind, okText, badText]) {
+  const el = $(stateId), v = $(inputId).value.trim();
+  if (!v) { el.className = 'set-state'; el.textContent = ''; return; }
+  try {
+    const r = await (await fetch('/api/check-path?kind=' + kind + '&path=' + encodeURIComponent(v))).json();
+    if ($(inputId).value.trim() !== v) return;         // the field changed while we asked
+    el.className = 'set-state ' + (r.exists ? 'ok' : 'bad');
+    el.textContent = r.exists ? '✓ ' + okText : '✗ ' + badText;
+  } catch (e) { el.className = 'set-state'; el.textContent = ''; }
+}
+function checkAllPaths() { PATH_FIELDS.forEach(checkPath); }
+PATH_FIELDS.forEach(f => $(f[0]).addEventListener('input', debounce(() => checkPath(f), 300)));
+
+function setKeyVisible(on) {
+  $('config-tmdb-key').type = on ? 'text' : 'password';
+  $('tmdb-key-toggle').textContent = on ? 'Hide' : 'Show';
+  $('tmdb-key-toggle').setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+$('tmdb-key-toggle').addEventListener('click', () => setKeyVisible($('config-tmdb-key').type === 'password'));
+
+function readSettingsForm() {
+  return {
+    FILMS_DIR: $('config-films-dir').value.trim(),
+    MPV_PATH: $('config-mpv-path').value.trim(),
+    TMDB_API_KEY: $('config-tmdb-key').value.trim(),
+    DUAL_DISPLAY: $('opt-dual-display').checked,
+    MPV_SCREEN: $('config-mpv-screen').value === '' ? '' : Number($('config-mpv-screen').value),
+    ...(window.showsSettingsForm ? window.showsSettingsForm() : {})   // Shows tab settings (static/shows.js)
+  };
+}
+
+$('settingsSave').addEventListener('click', async () => {
+  state.ignoreArticles = $('opt-ignore-articles').checked;
+  saveState();
+  await postJSON('/api/config', readSettingsForm());
+  closeOverlay('settings-modal');
+  await loadConfig();
+  await fetchMovies();
+  toast('Settings saved', 'ok');
+});
+
+$('update-shows-btn').addEventListener('click', async () => {
+  await postJSON('/api/config', readSettingsForm());
+  await fetch('/api/shows/scan', { method: 'POST' });
+  closeOverlay('settings-modal');
+  toast('Scanning shows…');
+});
+
+$('update-library-btn').addEventListener('click', async () => {
+  await postJSON('/api/config', readSettingsForm());
+  await fetch('/api/update', { method: 'POST' });
+  closeOverlay('settings-modal');
+  toast('Scanning library…');
+  checkStatus();
+});
+
+async function toggleFullscreen() {
+  try { await fetch('/api/fullscreen', { method: 'POST' }); isAppFullscreen = !isAppFullscreen; }
+  catch (e) { toast('Fullscreen toggle failed.', 'err'); }
+}
+$('fullscreenBtn').addEventListener('click', toggleFullscreen);
+
+/* ============================ RANDOMISER ============================ */
+$('randomBtn').addEventListener('click', () => openOverlay('random-modal'));
+
+function populateRandomizerDropdowns() {
+  const genres = new Set(), durations = new Set(), scores = new Set();
+  movies.forEach(m => {
+    (m.metadata.genres || []).forEach(g => genres.add(g));
+    if (m.duration) durations.add(m.duration);
+    if (m.metadata.rating) scores.add(Math.floor(m.metadata.rating));
+  });
+  $('random-genre').innerHTML = '<option value="any">Any genre</option>' +
+    Array.from(genres).sort(collator.compare).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+
+  const durs = Array.from(durations).sort((a, b) => a - b);
+  $('random-min-dur').innerHTML = '<option value="0">Any</option>' + durs.map(d => `<option value="${d}">${formatDuration(d)}</option>`).join('');
+  $('random-max-dur').innerHTML = '<option value="99999">Any</option>' + durs.map(d => `<option value="${d}">${formatDuration(d)}</option>`).join('');
+
+  const scr = Array.from(scores).sort((a, b) => a - b);
+  $('random-min-score').innerHTML = '<option value="0">Any</option>' + scr.map(s => `<option value="${s}">${s}.0 +</option>`).join('');
+  $('random-max-score').innerHTML = '<option value="10">Any</option>' + scr.map(s => `<option value="${s + 1}">under ${s + 1}.0</option>`).join('');
+}
+
+$('randomGo').addEventListener('click', () => {
+  const genre = $('random-genre').value;
+  let minD = +$('random-min-dur').value || 0, maxD = +$('random-max-dur').value || 99999;
+  let minS = +$('random-min-score').value || 0, maxS = +$('random-max-score').value || 10;
+  if (minD > maxD) [minD, maxD] = [maxD, minD];
+  if (minS > maxS) [minS, maxS] = [maxS, minS];
+
+  const pool = movies.filter(m => {
+    if (genre !== 'any' && !(m.metadata.genres || []).includes(genre)) return false;
+    if (m.duration < minD || m.duration > maxD) return false;
+    const r = m.metadata.rating || 0;
+    if (r < minS || r > maxS) return false;
+    return true;
+  });
+
+  if (!pool.length) return toast('Nothing matches those limits. Loosen them a little.', 'err');
+  closeOverlay('random-modal');
+  openFilm(pool[Math.floor(Math.random() * pool.length)]);
+});
+
+/* ============================ GLASS DROPDOWNS ============================
+   Every <select> keeps its place, value and change event; only the native list is replaced by
+   the same blurred panel the Sort menu uses. Works for selects that are created later, too. */
+(() => {
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+  const pop = document.createElement('div');
+  pop.className = 'gpop'; pop.setAttribute('role', 'listbox'); pop.hidden = true;
+  document.body.appendChild(pop);
+  let sel = null, cur = -1, typed = '', typedAt = 0;
+  const rows = () => Array.from(pop.children);
+  const setCur = (i, scroll = true) => {
+    const r = rows(); if (!r.length) return;
+    cur = Math.max(0, Math.min(r.length - 1, i));
+    r.forEach((el, k) => el.classList.toggle('kb', k === cur));
+    if (scroll) r[cur].scrollIntoView({ block: 'nearest' });
+  };
+  const step = (from, dir) => {                       // next enabled row in a direction
+    const r = rows(); let i = from;
+    do { i += dir; } while (i >= 0 && i < r.length && r[i].disabled);
+    return i >= 0 && i < r.length ? i : from;
+  };
+  function open(s) {
+    if (s.disabled) return;
+    if (sel) close(false);
+    sel = s;
+    pop.innerHTML = Array.from(s.options).map((o, i) =>
+      `<button type="button" class="gpop-row" role="option" tabindex="-1" data-i="${i}" aria-selected="${o.selected}"${o.disabled ? ' disabled' : ''}><span>${esc(o.textContent)}</span>${CHECK}</button>`).join('');
+    s.setAttribute('aria-expanded', 'true');
+    pop.hidden = false;
+    const r = s.getBoundingClientRect();
+    pop.style.minWidth = Math.max(r.width, 160) + 'px';
+    pop.style.maxHeight = 'none';
+    const natural = pop.offsetHeight, below = innerHeight - r.bottom - 16, above = r.top - 16;
+    const up = natural > below && above > below;
+    const room = Math.max(120, up ? above : below);
+    pop.style.maxHeight = Math.min(natural, room, 460) + 'px';
+    const h = pop.offsetHeight;
+    pop.style.top = Math.round(up ? r.top - 8 - h : r.bottom + 8) + 'px';
+    const w = pop.offsetWidth;
+    pop.style.left = Math.round(Math.max(12, Math.min(r.left, innerWidth - w - 12))) + 'px';
+    setCur(s.selectedIndex >= 0 ? s.selectedIndex : 0);
+  }
+  function close(refocus) {
+    if (!sel) return;
+    sel.removeAttribute('aria-expanded');
+    const s = sel; sel = null; pop.hidden = true; pop.innerHTML = '';
+    if (refocus) s.focus();
+  }
+  function choose(i) {
+    const s = sel, o = s && s.options[i];
+    if (!o || o.disabled) return;
+    const changed = s.selectedIndex !== i;
+    s.selectedIndex = i;
+    close(true);
+    if (changed) s.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  document.addEventListener('mousedown', e => {
+    const s = e.target.closest && e.target.closest('select');
+    if (!s || e.button !== 0) return;
+    e.preventDefault();                                // no native list
+    s.focus();
+    if (sel === s) close(false); else open(s);
+  }, true);
+  document.addEventListener('pointerdown', e => {
+    if (sel && !pop.contains(e.target) && e.target !== sel) close(false);
+  }, true);
+  pop.addEventListener('mouseover', e => { const b = e.target.closest('.gpop-row'); if (b) setCur(+b.dataset.i, false); });
+  pop.addEventListener('click', e => { const b = e.target.closest('.gpop-row'); if (b && !b.disabled) choose(+b.dataset.i); });
+  window.addEventListener('resize', () => close(false));
+  window.addEventListener('scroll', e => { if (sel && !pop.contains(e.target)) close(false); }, true);
+  window.addEventListener('blur', () => close(false));
+
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = document.activeElement;
+    if (!sel) {                                        // closed: these keys open the list
+      if (t && t.tagName === 'SELECT' && !t.disabled && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault(); e.stopImmediatePropagation(); open(t);
+      }
+      return;
+    }
+    const k = e.key;
+    if (k === 'Tab') { close(false); return; }
+    e.stopImmediatePropagation();
+    if (k === 'Escape') { e.preventDefault(); close(true); return; }
+    if (k === 'ArrowDown') { e.preventDefault(); setCur(step(cur, 1)); }
+    else if (k === 'ArrowUp') { e.preventDefault(); setCur(step(cur, -1)); }
+    else if (k === 'Home') { e.preventDefault(); setCur(step(-1, 1)); }
+    else if (k === 'End') { e.preventDefault(); setCur(step(rows().length, -1)); }
+    else if (k === 'PageDown') { e.preventDefault(); setCur(Math.min(rows().length - 1, cur + 8)); }
+    else if (k === 'PageUp') { e.preventDefault(); setCur(Math.max(0, cur - 8)); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (cur >= 0) choose(cur); }
+    else if (k.length === 1) {                         // type to jump
+      const now = Date.now(); typed = now - typedAt > 700 ? k.toLowerCase() : typed + k.toLowerCase(); typedAt = now;
+      const labels = Array.from(sel.options).map(o => o.textContent.trim().toLowerCase());
+      let m = labels.findIndex((l, i) => i > cur && l.startsWith(typed));
+      if (m < 0) m = labels.findIndex(l => l.startsWith(typed));
+      if (m >= 0) setCur(m);
+    }
+  }, true);
+})();
+
+/* ============================ KEYBOARD ============================ */
+const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+
+document.addEventListener('keydown', async e => {
+  const typing = isTyping(document.activeElement);
+
+  if (e.key === 'Escape') {
+    if (typing && (document.activeElement.id === 'search' || document.activeElement.id === 'discover-search')) {
+      document.activeElement.blur(); return;
+    }
+    if (!$('sortPop').hidden) { closeSort(); $('sortBtn').focus(); return; }
+    if (overlayStack.length) { closeOverlay(overlayStack[overlayStack.length - 1]); return; }
+    if (filmOpen) { closeFilm(); return; }
+    if (isAppFullscreen) { await toggleFullscreen(); return; }
+    return;
+  }
+
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (e.key === '/') { e.preventDefault(); $(state.view === 'library' ? 'search' : 'discover-search').focus(); return; }
+  if (e.key === '?') { e.preventDefault(); overlayStack.includes('help-modal') ? closeOverlay('help-modal') : openOverlay('help-modal'); return; }
+
+  if (filmOpen && !overlayStack.length) {
+    const movie = currentFilm();
+    const idx = filteredMoviesList.findIndex(m => m.folder === (movie && movie.folder));
+    if (e.key === 'ArrowRight' && idx !== -1) {
+      e.preventDefault();
+      modalTrail.pop();
+      openFilm(filteredMoviesList[(idx + 1) % filteredMoviesList.length], { replace: true });
+    } else if (e.key === 'ArrowLeft' && idx !== -1) {
+      e.preventDefault();
+      modalTrail.pop();
+      openFilm(filteredMoviesList[(idx - 1 + filteredMoviesList.length) % filteredMoviesList.length], { replace: true });
+    } else if (e.key === ' ') { e.preventDefault(); $('modal-play-btn').click(); }
+    else if (e.key === 'Backspace') { e.preventDefault(); goBackFilm(); }
+    return;
+  }
+
+  if (overlayStack.length) return;
+  if (e.key.toLowerCase() === 'r') { e.preventDefault(); openOverlay('random-modal'); }
+  else if (e.key.toLowerCase() === 'd') { e.preventDefault(); toggleMainView(); }
+  else if (e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFullscreen(); }
+});
+
+/* Mouse back button (button 3) steps back through films. */
+window.addEventListener('mouseup', e => { if (e.button === 3 && filmOpen) { e.preventDefault(); goBackFilm(); } });
+window.addEventListener('auxclick', e => { if (e.button === 3) e.preventDefault(); });
+
+/* ============================ SCROLL TO TOP ============================ */
+window.addEventListener('scroll', () => {
+  $('scrollToTopBtn').classList.toggle('visible', window.scrollY > 400 && !filmOpen);
+}, { passive: true });
+$('scrollToTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+/* ============================ DISCOVER ============================ */
+const TMDB_GENRES = { 28:'Action',12:'Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',
+  18:'Drama',10751:'Family',14:'Fantasy',36:'History',27:'Horror',10402:'Music',9648:'Mystery',
+  10749:'Romance',878:'Sci-Fi',10770:'TV Movie',53:'Thriller',10752:'War',37:'Western' };
+
+let discoverPage = 1;
+let localTmdbIds = new Set();
+let currentDiscoverParams = {};
+
+function toggleMainView() {
+  const toDiscover = state.view === 'library';
+  state.view = toDiscover ? 'discover' : 'library';
+  saveState();
+
+  $('movie-grid').style.display = toDiscover ? 'none' : 'grid';
+  $('discover-view').style.display = toDiscover ? 'flex' : 'none';
+  $('discover-icon').style.display = toDiscover ? 'none' : 'block';
+  $('library-icon').style.display = toDiscover ? 'block' : 'none';
+  $('library-nav-controls').style.display = toDiscover ? 'none' : 'flex';
+  $('discover-nav-controls').style.display = toDiscover ? 'flex' : 'none';
+  // Hide the library filter chips with visibility, not display: display:none
+  // would remove #navFilters from the flex layout entirely, and it's the only
+  // flexible spacer between the path on the left and the controls on the
+  // right — without it, discover's controls collapse to the left edge instead
+  // of staying flush right.
+  $('navFilters').style.visibility = toDiscover ? 'hidden' : 'visible';
+  closeSort();
+  buildRail();
+  renderStatus();
+
+  if (toDiscover) {
+    localTmdbIds = new Set(movies
+      .map(m => m.metadata.tmdb_id)
+      .filter(id => id && id !== 'N/A')
+      .map(String));
+    if (!$('discover-grid').children.length) fetchDiscoverList(true);
+  }
+}
+$('view-toggle-btn').addEventListener('click', toggleMainView);
+
+document.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  $('discover-search').value = '';
+  $('discoverSearchClear').style.display = 'none';
+  currentDiscoverParams = {};
+  const preset = btn.dataset.preset;
+  $('discover-genre').value = '';
+  $('discover-min-rating').value = '0';
+  if (preset === 'popular') $('discover-sort').value = 'popularity.desc';
+  if (preset === 'best') { $('discover-sort').value = 'vote_average.desc'; currentDiscoverParams = { 'vote_count.gte': '4000' }; }
+  if (preset === 'classics') {
+    $('discover-sort').value = 'popularity.desc';
+    currentDiscoverParams = { 'primary_release_date.gte': '1970-01-01', 'primary_release_date.lte': '1999-12-31' };
+  }
+  fetchDiscoverList(true);
+}));
+
+$('discoverApply').addEventListener('click', () => fetchDiscoverList(true));
+$('discover-search').addEventListener('input', () => {
+  $('discoverSearchClear').style.display = $('discover-search').value ? 'block' : 'none';
+});
+$('discoverSearchClear').addEventListener('click', () => {
+  $('discover-search').value = '';
+  $('discoverSearchClear').style.display = 'none';
+  $('discover-search').focus();
+});
+$('discover-search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if ($('discover-search').value.trim()) {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    fetchDiscoverList(true);
+  } else document.querySelector('.preset-btn').click();
+});
+$('load-more-btn').addEventListener('click', () => fetchDiscoverList(false));
+
+function fetchDiscoverPage(page) {
+  const query = $('discover-search').value.trim();
+  if (query) return fetch(`/api/search_tmdb_full?query=${encodeURIComponent(query)}&page=${page}`).then(r => r.json());
+  const genre = $('discover-genre').value;
+  const rating = $('discover-min-rating').value;
+  const params = new URLSearchParams({
+    sort_by: $('discover-sort').value || 'popularity.desc',
+    'vote_count.gte': '200',
+    'vote_average.gte': rating || '0',
+    without_genres: '99,10770',
+    page, ...currentDiscoverParams
+  });
+  if (genre) params.append('with_genres', genre);
+  return fetch(`/api/discover?${params}`).then(r => r.json());
+}
+
+async function fetchDiscoverList(reset = false) {
+  if (isFetchingDiscover) return;
+  isFetchingDiscover = true;
+  if (reset) { discoverPage = 1; $('discover-grid').innerHTML = ''; }
+
+  const btn = $('load-more-btn');
+  btn.style.display = 'block';
+  btn.textContent = 'Loading…';
+
+  try {
+    const [a, b] = await Promise.all([fetchDiscoverPage(discoverPage), fetchDiscoverPage(discoverPage + 1)]);
+    if (a && a.status === 'error') {
+      $('discover-grid').innerHTML = `<div class="empty-state"><div class="em-icon">🔑</div><h3>TMDB unavailable</h3><p>${esc(a.message || 'Check your API key in Settings.')}</p></div>`;
+      btn.style.display = 'none';
+      return;
+    }
+    const seen = new Set();
+    const results = [...(a.results || []), ...(b.results || [])].filter(m => !seen.has(m.id) && seen.add(m.id));
+    renderDiscoverMovies(results, reset);
+    discoverPage += 2;
+    btn.textContent = 'Load more';
+  } catch (e) {
+    btn.textContent = 'Failed — tap to retry';
+  } finally { isFetchingDiscover = false; }
+}
+
+function renderDiscoverMovies(results, clear) {
+  const grid = $('discover-grid');
+  if (clear) grid.innerHTML = '';
+  if (!results.length && clear) {
+    grid.innerHTML = '<div class="empty-state"><div class="em-icon">🔍</div><h3>Nothing found</h3><p>Try a different search or loosen the filters.</p></div>';
+    $('load-more-btn').style.display = 'none';
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  results.forEach(movie => {
+    const owned = localTmdbIds.has(String(movie.id));
+    const year = movie.release_date ? movie.release_date.slice(0, 4) : '—';
+    const genres = (movie.genre_ids || []).slice(0, 2).map(id => TMDB_GENRES[id]).filter(Boolean);
+    const genreStr = genres.join(', ') + ((movie.genre_ids || []).length > 2 ? ' +' : '');
+    const query = encodeURIComponent(`${movie.title} ${year !== '—' ? year : ''}`.trim()).replace(/%20/g, '+');
+
+    const card = document.createElement('article');
+    card.className = 'discover-card' + (owned ? ' owned' : '');
+    card.innerHTML = `
+      <div class="discover-poster-wrapper">
+        ${movie.poster_path ? `<img src="https://image.tmdb.org/t/p/w342${movie.poster_path}" loading="lazy" alt="">` : ''}
+      </div>
+      <div class="discover-card-content">
+        <div>
+          <h2 class="discover-movie-title">${esc(movie.title)}</h2>
+          <div class="discover-movie-meta">
+            <span>${esc(year)}</span>${owned ? '<span class="owned-badge">✓ In library</span>' : ''}
+          </div>
+          <p class="discover-overview">${esc(movie.overview || 'No synopsis available.')}</p>
+        </div>
+        <div class="card-bottom" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.06);padding-top:11px">
+          <span class="genre-text">${esc(genreStr)}</span>
+          <div style="display:flex;gap:12px;align-items:center">
+            <span class="card-rating">${movie.vote_average ? movie.vote_average.toFixed(1) : '—'}</span>
+          </div>
+        </div>
+      </div>`;
+    frag.appendChild(card);
+  });
+  grid.appendChild(frag);
+}
+
+
+new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting && state.view === 'discover' && !isFetchingDiscover
+      && $('discover-grid').children.length) fetchDiscoverList(false);
+}, { rootMargin: '500px' }).observe($('load-more-btn'));
+
+/* ============================ DETAILS LAYOUT (films and shows) ============================ */
+/* The info column is exactly as tall as the poster. Inside it the tops of the title's letters start level with the top
+   of the poster and the button row ends level with its bottom. Whatever sits between is trimmed to fit: the title and
+   tagline are clamped, and the description is cut with an ellipsis after as many lines as there is room for. */
+let _fitCtx;
+function fitHero(root) {
+  if (!root) return;
+  const wrap = root.querySelector('.modal-info-wrapper'), top = root.querySelector('.info-top, .sh-info-top');
+  if (!wrap || !top || !wrap.getBoundingClientRect().width) return;
+  const title = top.querySelector('.modal-title'), ov = top.querySelector('.modal-overview');
+  const narrow = window.matchMedia('(max-width:1100px)').matches;     // poster above the text: nothing to fit
+  // 1. the capital letters of the title start at the top edge of the poster
+  if (title) {
+    title.style.marginTop = '0px';
+    if (!narrow) {
+      const cs = getComputedStyle(title);
+      _fitCtx = _fitCtx || document.createElement('canvas').getContext('2d');
+      _fitCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const m = _fitCtx.measureText('Hhl');         // the tallest letters (capitals and ascenders)
+      const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent, cap = m.actualBoundingBoxAscent;
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.08;
+      if (asc && cap) title.style.marginTop = (-Math.max(0, (lh - (asc + desc)) / 2 + (asc - cap))).toFixed(2) + 'px';
+    }
+  }
+  // 2. the description gets the lines that are left
+  if (!ov) return;
+  ov.style.webkitLineClamp = ''; ov.style.display = '';
+  if (narrow || !ov.textContent.trim()) return;
+  ov.style.display = 'none';
+  const tcs = getComputedStyle(top), topRect = top.getBoundingClientRect();
+  let used = 0;
+  for (const c of top.children) {
+    if (c === ov || !c.getBoundingClientRect().height) continue;
+    used = Math.max(used, c.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).marginBottom) - topRect.top);
+  }
+  const ocs = getComputedStyle(ov);
+  const lh = parseFloat(ocs.lineHeight) || parseFloat(ocs.fontSize) * 1.65;
+  const avail = top.clientHeight - parseFloat(tcs.paddingBottom) - used;
+  const n = Math.floor((avail + 0.5) / lh);
+  if (n >= 1) { ov.style.display = '-webkit-box'; ov.style.webkitLineClamp = String(n); }
+}
+window.fitHero = fitHero;
+function refitHeroes() {
+  for (const id of ['modal', 'show-modal']) { const m = document.getElementById(id); if (m && getComputedStyle(m).display !== 'none') fitHero(m); }
+}
+window.addEventListener('resize', debounce(refitHeroes, 60));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refitHeroes);
+
+/* ============================ UI SCALE ============================ */
+/* The film view scales with the window: 1.0 at 1440x900, bigger on larger screens. */
+function setUiScale() {
+  const k = Math.min(Math.max(Math.min(window.innerWidth / 1440, window.innerHeight / 900), 0.8), 2.6);
+  document.documentElement.style.setProperty('--k', k.toFixed(3));
+}
+window.addEventListener('resize', setUiScale);
+setUiScale();
+
+/* Measured navbar height, used by layouts that sit below the bar. */
+function syncNavHeight() {
+  document.documentElement.style.setProperty('--nav-real', $('navbar').offsetHeight + 'px');
+}
+if ('ResizeObserver' in window) new ResizeObserver(syncNavHeight).observe($('navbar'));
+
+/* ---- The mouse pointer hides itself after a few seconds without moving ----
+   Only real movement (or a click) brings it back. The synthetic mouse-move events the
+   browser fires after scrolling or layout changes keep the same position and are ignored,
+   so wheel-scrolling through the library with a resting hand leaves the pointer hidden.
+   It never hides while a button is held (dragging, selecting text). */
+const CURSOR_IDLE_MS = 3000;
+(() => {
+  const root = document.documentElement;
+  let timer = 0, lx = -1e4, ly = -1e4, hidden = false, down = false;
+  const hide = () => {
+    if (down) { timer = setTimeout(hide, CURSOR_IDLE_MS); return; }     // holding a button: keep it
+    if (!hidden) { hidden = true; root.classList.add('cursor-hidden'); }
+  };
+  const wake = () => {
+    if (hidden) { hidden = false; root.classList.remove('cursor-hidden'); }
+    clearTimeout(timer); timer = setTimeout(hide, CURSOR_IDLE_MS);
+  };
+  window.addEventListener('mousemove', e => {
+    const moved = Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) >= 2;
+    if (!moved && !e.buttons) return;
+    lx = e.clientX; ly = e.clientY; wake();
+  }, true);
+  window.addEventListener('mousedown', e => { down = true; lx = e.clientX; ly = e.clientY; wake(); }, true);
+  window.addEventListener('mouseup', () => { down = false; wake(); }, true);
+  document.addEventListener('mouseleave', () => clearTimeout(timer));    // pointer left the window: nothing to hide
+  window.addEventListener('blur', () => { down = false; clearTimeout(timer); });
+  wake();
+})();
+
+/* ============================ A–Z RAIL ============================ */
+/* Jump-to-letter only: the grid itself has no letter headings. */
+const RAIL_LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const RAIL_MIN_FILMS = 24;                          // not worth a rail for a handful of posters
+let railFirst = {};                                 // letter -> index of its first film
+let railCardLetters = [];                           // letter of each rendered card, in order
+let railActive = null, railRaf = 0, railDrag = false;
+let railPinned = null, railPinY = 0;               // a jump pins its letter until the page is scrolled
+
+function letterOf(title) {
+  const c = sortKey(title).normalize('NFD').replace(/[\u0300-\u036f]/g, '').charAt(0).toUpperCase();
+  return /^[A-Z]$/.test(c) ? c : '#';
+}
+
+function buildRail() {
+  const rail = $('azRail');
+  railFirst = {};
+  railCardLetters = filteredMoviesList.map(m => letterOf(m.title));
+  railCardLetters.forEach((l, i) => { if (!(l in railFirst)) railFirst[l] = i; });
+  const show = state.view === 'library' && libraryLoaded && state.primarySort === 'title_asc' &&
+               filteredMoviesList.length >= RAIL_MIN_FILMS;
+  rail.hidden = !show;
+  railActive = null;
+  if (!show) { rail.innerHTML = ''; return; }
+  rail.innerHTML = RAIL_LETTERS.map(l =>
+    `<button type="button" data-letter="${l}" aria-label="Jump to ${l === '#' ? 'numbers and symbols' : l}"${l in railFirst ? '' : ' disabled'}>${l}</button>`
+  ).join('');
+  updateRailActive();
+}
+
+function updateRailActive() {
+  railRaf = 0;
+  const rail = $('azRail');
+  if (rail.hidden) return;
+  const cards = $('movie-grid').children;
+  if (!cards.length || cards.length !== railCardLetters.length) return;
+  const edge = $('navbar').offsetHeight + 6;
+  let lo = 0, hi = cards.length - 1;                // first card still (partly) below the navbar
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cards[mid].getBoundingClientRect().bottom <= edge) lo = mid + 1; else hi = mid;
+  }
+  // A letter's first film often sits mid-row, so the row's first card can belong
+  // to the previous letter; right after a jump, trust the letter that was asked for.
+  const letter = (railPinned && Math.abs(window.scrollY - railPinY) < 4) ? railPinned : railCardLetters[lo];
+  if (letter === railActive) return;
+  railActive = letter;
+  rail.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.letter === letter));
+}
+const queueRailUpdate = () => { if (!railRaf) railRaf = requestAnimationFrame(updateRailActive); };
+window.addEventListener('scroll', queueRailUpdate, { passive: true });
+window.addEventListener('resize', queueRailUpdate);
+
+function railJump(letter) {
+  const card = $('movie-grid').children[railFirst[letter]];
+  if (!card) return;
+  const y = card.getBoundingClientRect().top + window.scrollY - $('navbar').offsetHeight - 20;
+  window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+  railPinned = letter; railPinY = window.scrollY;
+  queueRailUpdate();
+}
+function railLetterAt(y) {                          // nearest letter that has films
+  let best = null, bestD = Infinity;
+  $('azRail').querySelectorAll('button:not(:disabled)').forEach(b => {
+    const r = b.getBoundingClientRect();
+    const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+    if (d < bestD) { bestD = d; best = b.dataset.letter; }
+  });
+  return best;
+}
+$('azRail').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  railDrag = true;
+  try { $('azRail').setPointerCapture(e.pointerId); } catch (_) {}
+  const l = railLetterAt(e.clientY); if (l) railJump(l);
+});
+$('azRail').addEventListener('pointermove', e => {
+  if (!railDrag) return;
+  const l = railLetterAt(e.clientY); if (l && l !== railActive) railJump(l);
+});
+const railEnd = e => { railDrag = false; try { $('azRail').releasePointerCapture(e.pointerId); } catch (_) {} };
+$('azRail').addEventListener('pointerup', railEnd);
+$('azRail').addEventListener('pointercancel', railEnd);
+$('azRail').addEventListener('click', e => {        // keyboard activation (mouse is handled above)
+  const b = e.target.closest('button');
+  if (b && !b.disabled && e.detail === 0) railJump(b.dataset.letter);
+});
+
+/* ============================ STATUS ============================ */
+/* Icons carry the state; the words only add detail. */
+const ICONS = {
+  drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h18"/><path d="M5.5 15l2-9h9l2 9v4a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/><path d="M8 17.5h.01M12 17.5h.01"/></svg>',
+  sync: '<svg class="spinning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></svg>',
+  screens: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'
+};
+
+let statusData = null;
+let wasUpdating = false;
+const stItem = (kind, icon, text) =>
+  `<span class="st st-${kind}">${ICONS[icon]}<span>${esc(text)}</span></span>`;
+
+function renderStatus() {
+  const bar = $('statusbar');
+  const show = state.view === 'library' && libraryLoaded && !!statusData;
+  bar.hidden = !show;
+  if (!show) return;
+  const d = statusData, items = [];
+  if (!d.library_exists) items.push(stItem('warn', 'drive', `Offline · showing your last scan of ${movies.length} film${movies.length === 1 ? '' : 's'}`));
+  else items.push(stItem('ok', 'drive', `${movies.length} film${movies.length === 1 ? '' : 's'}`));
+  if (d.is_updating) {
+    const p = d.progress || {};
+    items.push(stItem('busy', 'sync', p.total ? `${p.phase} ${p.done}/${p.total}` : (p.phase || 'Scanning…')));
+  }
+  if (d.ffprobe === false) items.push(stItem('warn', 'warn', 'ffprobe missing'));
+  if (d.mpv_found === false) items.push(stItem('warn', 'warn', 'mpv not found'));
+  bar.innerHTML = items.join('');
+}
+
+async function checkStatus() {
+  try {
+    const data = await (await fetch('/api/status')).json();
+    statusData = data;
+    const btn = $('update-library-btn');
+    const svg = btn ? btn.querySelector('svg') : null;
+
+    if (data.is_updating) {
+      wasUpdating = true;
+      if (btn) { btn.disabled = true; btn.style.opacity = '.5'; btn.style.cursor = 'not-allowed'; if (svg) svg.classList.add('spinning'); }
+    } else {
+      if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer'; if (svg) svg.classList.remove('spinning'); }
+      if (wasUpdating) {
+        wasUpdating = false;
+        await fetchMovies();
+        const scan = data.last_scan || {};
+        if (scan.errors && scan.errors.length) toast(scan.errors[0], 'err');
+        else toast(`Scan complete — ${scan.imported || 0} added, ${scan.renamed || 0} tidied`, 'ok');
+      }
+    }
+    renderStatus();
+  } catch (e) { /* backend restarting; the next tick will recover */ }
+}
+setInterval(checkStatus, 2500);
+
+/* The backend now exits when the native window closes (see start_app in app.py),
+   so a page reload no longer kills the app. */
+
+/* ============================ INIT ============================ */
+(function init() {
+  loadState();
+  $('search').value = state.search;
+  syncNavHeight();
+  syncSelectHighlight();
+  applyDensity();
+  renderMovies();                       // paints skeletons
+  if (state.view === 'discover') { state.view = 'library'; toggleMainView(); }
+  loadConfig();
+  fetchMovies();
+  checkStatus();
+})();
+</script>
+<script src="/static/shows.js"></script>
+</body>
+</html>
